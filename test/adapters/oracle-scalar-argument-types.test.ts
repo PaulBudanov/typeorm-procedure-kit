@@ -1,5 +1,5 @@
 import oracledb from 'oracledb';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { OracleProcedureBindings } from '../../src/adapters/oracle/oracle-bindings.js';
 
@@ -83,6 +83,10 @@ const VARIABLE_SIZE_TYPES: ReadonlyArray<string> = [
   'RAW',
   'BUFFER',
 ];
+
+const COMMON_VARIABLE_SIZE_TYPES = VARIABLE_SIZE_TYPES.filter(
+  (type) => type !== 'NCHAR'
+);
 
 const FIXED_SIZE_TYPES: ReadonlyArray<string> = SUPPORTED_SCALAR_TYPES.map(
   ([name]) => name
@@ -193,7 +197,7 @@ describe('Oracle scalar argument types', (): void => {
     });
   });
 
-  it.each(VARIABLE_SIZE_TYPES)(
+  it.each(COMMON_VARIABLE_SIZE_TYPES)(
     'gives an OUT %s bind an explicit maxSize',
     (argumentType): void => {
       expect(buildScalar(argumentType, 'OUT')).toMatchObject({
@@ -203,7 +207,7 @@ describe('Oracle scalar argument types', (): void => {
     }
   );
 
-  it.each(VARIABLE_SIZE_TYPES)(
+  it.each(COMMON_VARIABLE_SIZE_TYPES)(
     'gives an IN/OUT %s bind an explicit maxSize',
     (argumentType): void => {
       expect(buildScalar(argumentType, 'IN/OUT')).toMatchObject({
@@ -227,15 +231,37 @@ describe('Oracle scalar argument types', (): void => {
     }
   );
 
-  it('clamps the OUT maxSize to the size reported by metadata', (): void => {
-    expect(buildScalar('NCHAR', 'OUT', undefined, 1_000)).toMatchObject({
-      maxSize: 1_000,
-    });
-    expect(buildScalar('NCHAR', 'OUT', undefined, 10)).toMatchObject({
-      maxSize: 201,
-    });
-    expect(buildScalar('NCHAR', 'OUT', undefined, 99_999)).toMatchObject({
-      maxSize: 32_767,
-    });
-  });
+  it.each([
+    { isThin: true, size: undefined, maxSize: 8_191 },
+    { isThin: true, size: 99_999, maxSize: 8_191 },
+    { isThin: true, size: 8_192, maxSize: 8_191 },
+    { isThin: true, size: 1_000, maxSize: 1_000 },
+    { isThin: true, size: 10, maxSize: 201 },
+    { isThin: false, size: undefined, maxSize: 32_767 },
+    { isThin: false, size: 99_999, maxSize: 32_767 },
+    { isThin: false, size: 1_000, maxSize: 1_000 },
+    { isThin: false, size: 10, maxSize: 201 },
+  ])(
+    'uses maxSize $maxSize for NCHAR OUT and IN/OUT (Thin: $isThin, metadata: $size)',
+    ({ isThin, size, maxSize }): void => {
+      const thin = vi.spyOn(oracledb, 'thin', 'get').mockReturnValue(isThin);
+      try {
+        expect(buildScalar('NCHAR', 'OUT', undefined, size)).toMatchObject({
+          dir: oracledb.BIND_OUT,
+          type: oracledb.DB_TYPE_NCHAR,
+          maxSize,
+        });
+        expect(
+          buildScalar('NCHAR', 'IN/OUT', { arg: 'á漢' }, size)
+        ).toMatchObject({
+          dir: oracledb.BIND_INOUT,
+          type: oracledb.DB_TYPE_NCHAR,
+          maxSize,
+          val: 'á漢',
+        });
+      } finally {
+        thin.mockRestore();
+      }
+    }
+  );
 });

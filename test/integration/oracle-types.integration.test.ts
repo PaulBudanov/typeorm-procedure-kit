@@ -91,6 +91,13 @@ interface IClobTextCase {
 }
 
 const textEcho = "P_OUTPUT := P_INPUT; P_IN_OUT := P_IN_OUT || '-io';";
+// Oracle pads fixed-width IN OUT values to the buffer width before this procedure runs.
+const fixedWidthTextEcho =
+  "P_OUTPUT := P_INPUT; P_IN_OUT := RTRIM(P_IN_OUT) || '-io';";
+// The NCHAR fixture supplies three letters. Read them without converting the
+// entire padded value through RTRIM, which can exceed Thick's buffer limit.
+const nationalTextEcho =
+  "P_OUTPUT := P_INPUT; P_IN_OUT := SUBSTR(P_IN_OUT, 1, 3) || N'-io';";
 const integerEcho = 'P_OUTPUT := P_INPUT + 1; P_IN_OUT := P_IN_OUT * 2;';
 const floatEcho = 'P_OUTPUT := P_INPUT * 2; P_IN_OUT := P_IN_OUT + 1;';
 
@@ -113,17 +120,13 @@ function lobEcho(suffixLength: number, suffix: string): string {
   ].join(' ');
 }
 
-/**
- * Every scalar type the IN, OUT and IN OUT round trip covers. The CHAR, NCHAR and NVARCHAR2 rows
- * characterize the driver: whether the server pads a CHAR OUT to the bind buffer, and whether it
- * accepts the NCHAR buffer node-oracledb Thin declares four times larger, is not established.
- */
+/** Every scalar type the IN, OUT and IN OUT round trip covers. */
 const scalarEchoCases: ReadonlyArray<IScalarEchoCase> = [
   {
     type: 'CHAR',
     procedure: 'echo_char',
     declarations: '',
-    statements: textEcho,
+    statements: fixedWidthTextEcho,
     input: cyrillicText,
     inOut: 'AB',
     output: cyrillicText,
@@ -133,7 +136,7 @@ const scalarEchoCases: ReadonlyArray<IScalarEchoCase> = [
     type: 'NCHAR',
     procedure: 'echo_nchar',
     declarations: '',
-    statements: textEcho,
+    statements: nationalTextEcho,
     input: cyrillicText,
     inOut: 'ЖУК',
     output: cyrillicText,
@@ -339,11 +342,7 @@ function labelled(
   };
 }
 
-/**
- * The table rows once the label strategies are registered. The NCHAR and NVARCHAR2 columns stay
- * native: the fetch handler maps the CHAR and VARCHAR strategies onto `DB_TYPE_CHAR` and
- * `DB_TYPE_VARCHAR` only (characterizing).
- */
+/** The table rows after registered strategies process fetched values. */
 const labelledRows = [
   {
     id: 1,
@@ -351,14 +350,19 @@ const labelledRows = [
     blob_value: labelled('bin:0102030405', 'fetch', 'blob_value', 'BLOB'),
     clob_value: 'clob-value',
     char_value: labelled('char:ABCD', 'fetch', 'char_value', 'CHAR'),
-    nchar_value: 'ЖЖЖЖ',
+    nchar_value: labelled('char:ЖЖЖЖ', 'fetch', 'nchar_value', 'NCHAR'),
     varchar_value: labelled(
       'varchar:plain',
       'fetch',
       'varchar_value',
       'VARCHAR2'
     ),
-    nvarchar_value: 'ёлка',
+    nvarchar_value: labelled(
+      'varchar:ёлка',
+      'fetch',
+      'nvarchar_value',
+      'NVARCHAR2'
+    ),
     flag_value: labelled('bool:true', 'fetch', 'flag_value', 'BOOLEAN'),
   },
   nullRow,
@@ -548,13 +552,26 @@ function toText(value: string | Buffer): string {
   return typeof value === 'string' ? value : value.toString('utf8');
 }
 
+/** Checks the exact text and the trailing spaces supplied by a fixed-width bind. */
+function expectFixedWidthText(value: unknown, expected: unknown): void {
+  if (typeof value !== 'string' || typeof expected !== 'string') {
+    throw new TypeError('Expected fixed-width Oracle text');
+  }
+  expect(value).toBe(expected.padEnd(value.length));
+  if (oracledb.thin) expect(value.length).toBeGreaterThan(expected.length);
+}
+
 /**
  * Registers BINARY, BOOLEAN, CHAR and VARCHAR strategies that return a label of the value
- * together with the context they were called with. The CHAR label drops trailing blanks, so it
- * shows where the value was routed whether or not the server pads a CHAR.
+ * together with the context they were called with.
  * @param kit - an initialized kit.
+ * @param formatChar - formats the exact value received by the CHAR strategy. The default omits
+ * trailing spaces from the label to make routing assertions independent of the client mode.
  */
-function registerLabelSerializers(kit: TypeOrmProcedureKit): void {
+function registerLabelSerializers(
+  kit: TypeOrmProcedureKit,
+  formatChar = (value: string): string => value.trimEnd()
+): void {
   kit.setSerializer({
     serializerType: 'BINARY',
     strategy: ({ value, context }): ILabelledValue => ({
@@ -572,7 +589,7 @@ function registerLabelSerializers(kit: TypeOrmProcedureKit): void {
   kit.setSerializer({
     serializerType: 'CHAR',
     strategy: ({ value, context }): ILabelledValue => ({
-      label: `char:${toText(value).trimEnd()}`,
+      label: `char:${formatChar(toText(value))}`,
       context,
     }),
   });
@@ -610,6 +627,7 @@ describe.skipIf(!settings)(
     it.each(scalarEchoCases)(
       'binds $type IN, OUT and IN OUT arguments',
       async ({
+        type,
         procedure,
         input,
         inOut,
@@ -620,12 +638,23 @@ describe.skipIf(!settings)(
           requireSettings(),
           createTypesKitConfig(),
           async (kit): Promise<void> => {
-            await expect(
-              kit.call(`${typesPackage}.${procedure}`, {
-                input,
-                in_out: inOut,
-              })
-            ).resolves.toEqual({
+            const result = await kit.call(`${typesPackage}.${procedure}`, {
+              input,
+              in_out: inOut,
+            });
+            if (type === 'CHAR' || type === 'NCHAR') {
+              expect(result).toEqual({
+                rows: [],
+                outBinds: {
+                  p_output: expect.any(String),
+                  p_in_out: expect.any(String),
+                },
+              });
+              expectFixedWidthText(result.outBinds.p_output, output);
+              expectFixedWidthText(result.outBinds.p_in_out, returnedInOut);
+              return;
+            }
+            expect(result).toEqual({
               rows: [],
               outBinds: { p_output: output, p_in_out: returnedInOut },
             });
@@ -682,7 +711,7 @@ describe.skipIf(!settings)(
     );
 
     it(
-      'labels RAW, BLOB, CHAR, VARCHAR2 and BOOLEAN columns of a direct query as fetch values',
+      'labels binary, boolean and regular and national character columns as fetch values',
       async (): Promise<void> => {
         await withKit(
           requireSettings(),
@@ -766,7 +795,10 @@ describe.skipIf(!settings)(
           requireSettings(),
           createTypesKitConfig(),
           async (kit): Promise<void> => {
-            registerLabelSerializers(kit);
+            registerLabelSerializers(kit, (value): string => {
+              expectFixedWidthText(value, 'Ж');
+              return value.trimEnd();
+            });
             await expect(
               kit.call(`${typesPackage}.read_national_scalars`)
             ).resolves.toEqual({
@@ -786,6 +818,32 @@ describe.skipIf(!settings)(
                 ),
               },
             });
+          }
+        );
+      },
+      testTimeoutMs
+    );
+
+    it(
+      'passes fetched XML text to the registered serializer',
+      async (): Promise<void> => {
+        await withKit(
+          requireSettings(),
+          createTypesKitConfig(),
+          async (kit): Promise<void> => {
+            const xml = '<value>ёлка</value>';
+            kit.setSerializer({
+              serializerType: 'XML',
+              strategy: ({ value }) => `xml:${toText(value).trim()}`,
+            });
+            await expect(
+              kit.callSqlTransaction(
+                'SELECT XMLTYPE(:text) AS xml_value FROM dual',
+                {
+                  text: xml,
+                }
+              )
+            ).resolves.toEqual([{ xml_value: `xml:${xml}` }]);
           }
         );
       },

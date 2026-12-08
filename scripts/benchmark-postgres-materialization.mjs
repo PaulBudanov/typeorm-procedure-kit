@@ -11,8 +11,8 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HELP = `Usage:
-  npm run benchmark:postgre-materialization
-  npm run benchmark:postgre-materialization -- \\
+  npm run benchmark:postgres-materialization
+  npm run benchmark:postgres-materialization -- \\
     --baseline-ns <positive-number> \\
     --max-regression-percent <positive-number>
 
@@ -101,9 +101,9 @@ function parseArguments(args) {
 
 async function runBenchmark(comparison) {
   const projectRoot = fileURLToPath(new URL('..', import.meta.url));
-  const { PostgreAdapter } = await import(
+  const { PostgresAdapter } = await import(
     pathToFileURL(
-      `${projectRoot}/dist/esm/adapters/postgres/postgre-adapter.js`
+      `${projectRoot}/dist/esm/adapters/postgres/postgres-adapter.js`
     ).href
   );
 
@@ -114,7 +114,7 @@ async function runBenchmark(comparison) {
     warn() {},
     verbose() {},
   };
-  const adapter = new PostgreAdapter(
+  const adapter = new PostgresAdapter(
     { options: { replication: { master: {} } } },
     logger,
     {

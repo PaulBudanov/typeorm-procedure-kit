@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { PostgreAdapter } from '../../src/adapters/postgres/postgre-adapter.js';
+import { PostgresAdapter } from '../../src/adapters/postgres/postgres-adapter.js';
 import { DEFAULT_RESOURCE_LIMITS } from '../../src/utils/resource-limits.js';
 import { ServerError } from '../../src/utils/server-error.js';
 import { createLogger } from '../support/helpers.js';
@@ -187,8 +187,8 @@ function applyPostgresBindRules(
   };
 }
 
-function createPostgreAdapter(): PostgreAdapter {
-  return new PostgreAdapter(
+function createPostgresAdapter(): PostgresAdapter {
+  return new PostgresAdapter(
     { options: { replication: { master: {} } } } as never,
     createLogger(),
     {
@@ -329,7 +329,7 @@ const BINDING_CASES: Array<IBindingCase> = [
   },
 ];
 
-describe('PostgreAdapter raw SQL bindings', (): void => {
+describe('PostgresAdapter raw SQL bindings', (): void => {
   describe.each(BINDING_CASES)(
     '$name',
     ({
@@ -340,7 +340,7 @@ describe('PostgreAdapter raw SQL bindings', (): void => {
       sql,
     }): void => {
       it('produces the expected SQL and binding values', (): void => {
-        const adapter = createPostgreAdapter();
+        const adapter = createPostgresAdapter();
 
         expect(adapter.makeSqlBindings(sql, params)).toEqual({
           bindings: expectedBindings,
@@ -349,7 +349,7 @@ describe('PostgreAdapter raw SQL bindings', (): void => {
       });
 
       it('is accepted by node-postgres and the PostgreSQL server rules', (): void => {
-        const adapter = createPostgreAdapter();
+        const adapter = createPostgresAdapter();
         const { bindings, sqlString } = adapter.makeSqlBindings(sql, params);
 
         expect(applyPostgresBindRules(sqlString, bindings)).toEqual({
@@ -374,9 +374,9 @@ describe('PostgreAdapter raw SQL bindings', (): void => {
   });
 });
 
-describe('PostgreAdapter raw SQL placeholders without a value', (): void => {
+describe('PostgresAdapter raw SQL placeholders without a value', (): void => {
   it('throws for a mistyped key instead of binding NULL', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     const error = captureError(() =>
       adapter.makeSqlBindings('select * from users where id = :USER_ID', {
@@ -398,7 +398,7 @@ describe('PostgreAdapter raw SQL placeholders without a value', (): void => {
   });
 
   it('throws when params are omitted altogether', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     const error = captureError(() => adapter.makeSqlBindings('select :ID'));
 
@@ -409,7 +409,7 @@ describe('PostgreAdapter raw SQL placeholders without a value', (): void => {
   });
 
   it('still throws for a placeholder no key names, listing keys set to undefined as supplied', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     const error = captureError(() =>
       adapter.makeSqlBindings('select :missing', {
@@ -425,7 +425,7 @@ describe('PostgreAdapter raw SQL placeholders without a value', (): void => {
   });
 
   it('does not read a value inherited from the prototype, and says the key is inherited', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const params = Object.create({ ID: 1 }) as Record<string, unknown>;
 
     const error = captureError(() =>
@@ -439,7 +439,7 @@ describe('PostgreAdapter raw SQL placeholders without a value', (): void => {
   });
 
   it('checks every placeholder, not only the first one', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     expect((): void => {
       adapter.makeSqlBindings('select :A::int, :B::int', { A: 1 });
@@ -447,7 +447,7 @@ describe('PostgreAdapter raw SQL placeholders without a value', (): void => {
   });
 
   it('needs no value for placeholders inside literals and comments', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const sql = "select ':ID', $$ :ID $$ /* :ID */ -- :ID\n";
 
     expect(adapter.makeSqlBindings(sql)).toEqual({
@@ -457,7 +457,7 @@ describe('PostgreAdapter raw SQL placeholders without a value', (): void => {
   });
 
   it('reads an identifier array slice bound as a placeholder; a space keeps it SQL', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     expect((): void => {
       adapter.makeSqlBindings('select tags[1:n] from t', {});
@@ -481,9 +481,9 @@ class UserFilterDto {
   }
 }
 
-describe('PostgreAdapter raw SQL params that are class instances', (): void => {
+describe('PostgresAdapter raw SQL params that are class instances', (): void => {
   it('says a placeholder key is inherited when a getter on the prototype names it', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const params = new UserFilterDto(42) as unknown as Record<string, unknown>;
 
     const error = captureError(() =>
@@ -497,7 +497,7 @@ describe('PostgreAdapter raw SQL params that are class instances', (): void => {
   });
 
   it('matches the inherited key case-insensitively, naming it as the prototype spells it', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const params = new UserFilterDto(42) as unknown as Record<string, unknown>;
 
     const error = captureError(() =>
@@ -511,7 +511,7 @@ describe('PostgreAdapter raw SQL params that are class instances', (): void => {
   });
 
   it('keeps the plain text for a key the prototype does not define either', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const params = new UserFilterDto(42) as unknown as Record<string, unknown>;
 
     const error = captureError(() =>
@@ -525,7 +525,7 @@ describe('PostgreAdapter raw SQL params that are class instances', (): void => {
   });
 
   it('keeps the plain text for members every object or class inherits', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const params = new UserFilterDto(42) as unknown as Record<string, unknown>;
 
     const errors = [':toString', ':constructor'].map((placeholder) =>
@@ -541,9 +541,9 @@ describe('PostgreAdapter raw SQL params that are class instances', (): void => {
   });
 });
 
-describe('PostgreAdapter raw SQL spread placeholders', (): void => {
+describe('PostgresAdapter raw SQL spread placeholders', (): void => {
   it('rejects :...ids instead of binding the whole array to one parameter', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     const error = captureError(() =>
       adapter.makeSqlBindings('SELECT * FROM t WHERE id IN (:...ids)', {
@@ -553,12 +553,12 @@ describe('PostgreAdapter raw SQL spread placeholders', (): void => {
 
     expect(error).toBeInstanceOf(ServerError);
     expect((error as ServerError).message).toBe(
-      'Raw SQL placeholder :...ids expands an array, which raw SQL does not support; bind the array to one placeholder instead, for example `= ANY(:IDS)` on PostgreSQL'
+      'Raw SQL placeholder :...ids expands an array, which raw SQL does not support; bind the array to one placeholder instead, for example = ANY(:IDS) on PostgreSQL'
     );
   });
 
   it('rejects the uppercase :...IDS, naming it as written', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     const error = captureError(() =>
       adapter.makeSqlBindings('SELECT * FROM t WHERE id IN (:...IDS)', {
@@ -568,15 +568,15 @@ describe('PostgreAdapter raw SQL spread placeholders', (): void => {
 
     expect(error).toBeInstanceOf(ServerError);
     expect((error as ServerError).message).toBe(
-      'Raw SQL placeholder :...IDS expands an array, which raw SQL does not support; bind the array to one placeholder instead, for example `= ANY(:IDS)` on PostgreSQL'
+      'Raw SQL placeholder :...IDS expands an array, which raw SQL does not support; bind the array to one placeholder instead, for example = ANY(:IDS) on PostgreSQL'
     );
   });
 
   it('rejects the spread before looking for a value, so a missing key gets the same error', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const sql = 'SELECT * FROM t WHERE id IN (:...ids)';
     const expectedMessage =
-      'Raw SQL placeholder :...ids expands an array, which raw SQL does not support; bind the array to one placeholder instead, for example `= ANY(:IDS)` on PostgreSQL';
+      'Raw SQL placeholder :...ids expands an array, which raw SQL does not support; bind the array to one placeholder instead, for example = ANY(:IDS) on PostgreSQL';
 
     const errors = [
       captureError(() => adapter.makeSqlBindings(sql)),
@@ -597,7 +597,7 @@ describe('PostgreAdapter raw SQL spread placeholders', (): void => {
   });
 
   it('leaves :...ids inside literals, quoted identifiers, dollar quotes and comments as SQL text', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const sql =
       'select \':...ids\', "x:...ids", $$ :...ids $$ /* :...ids */ -- :...ids\nwhere id = :id';
 
@@ -609,9 +609,9 @@ describe('PostgreAdapter raw SQL spread placeholders', (): void => {
   });
 });
 
-describe('PostgreAdapter raw SQL keys that differ only in letter case', (): void => {
+describe('PostgresAdapter raw SQL keys that differ only in letter case', (): void => {
   it('throws for a placeholder two supplied keys would bind, naming both keys and no value', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     const error = captureError(() =>
       adapter.makeSqlBindings('select * from t where a = :ID', {
@@ -628,7 +628,7 @@ describe('PostgreAdapter raw SQL keys that differ only in letter case', (): void
   });
 
   it('counts a key set to null as supplied, so it conflicts too', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     expect((): void => {
       adapter.makeSqlBindings('select * from t where a = :ID::int', {
@@ -641,7 +641,7 @@ describe('PostgreAdapter raw SQL keys that differ only in letter case', (): void
   });
 
   it('lists every key of a three-way collision', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     const error = captureError(() =>
       adapter.makeSqlBindings('select * from t where a = :ID::int', {
@@ -658,7 +658,7 @@ describe('PostgreAdapter raw SQL keys that differ only in letter case', (): void
   });
 
   it('reports a placeholder used twice once, as written at its first occurrence', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     const error = captureError(() =>
       adapter.makeSqlBindings(
@@ -729,7 +729,7 @@ const UNDEFINED_BINDING_CASES: Array<IBindingCase> = [
   },
 ];
 
-describe('PostgreAdapter raw SQL keys set to undefined', (): void => {
+describe('PostgresAdapter raw SQL keys set to undefined', (): void => {
   describe.each(UNDEFINED_BINDING_CASES)(
     '$name',
     ({
@@ -740,7 +740,7 @@ describe('PostgreAdapter raw SQL keys set to undefined', (): void => {
       sql,
     }): void => {
       it('produces the expected binding values, never undefined', (): void => {
-        const adapter = createPostgreAdapter();
+        const adapter = createPostgresAdapter();
 
         expect(adapter.makeSqlBindings(sql, params)).toStrictEqual({
           bindings: expectedBindings,
@@ -749,7 +749,7 @@ describe('PostgreAdapter raw SQL keys set to undefined', (): void => {
       });
 
       it('is accepted by node-postgres and the PostgreSQL server rules with no undefined value', (): void => {
-        const adapter = createPostgreAdapter();
+        const adapter = createPostgresAdapter();
         const { bindings, sqlString } = adapter.makeSqlBindings(sql, params);
 
         expect(applyPostgresBindRules(sqlString, bindings)).toStrictEqual({

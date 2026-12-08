@@ -5,7 +5,8 @@ import { runInKitCall } from '../utils/kit-call-context.js';
 import { QueryTimer } from '../utils/query-timer.js';
 import { ServerError } from '../utils/server-error.js';
 
-import type { ConnectionBase } from './connection-base.js';
+import { reportOperationError } from './report-operation-error.js';
+
 import type { EntityManager } from '../typeorm/entity-manager/EntityManager.js';
 import type { TAdapterUtilsClassTypes } from '../types/adapter.types.js';
 import type {
@@ -18,6 +19,7 @@ import type {
   IProcedureOutBinding,
   IProcedureResult,
 } from '../types/utility.types.js';
+import type { ConnectionBase } from './connection-base.js';
 
 export class ExecuteBase {
   /**
@@ -142,6 +144,8 @@ export class ExecuteBase {
    * @param executionOptions - execution options such as connection mode, setup commands, and query id
    * @param runOperation - adapter call to run against the acquired entity manager
    * @param inspectResult - validates the adapter result and returns the row count to log
+   * @returns the adapter result after inspection and release of the connection
+   * @throws ServerError or AggregateError for an unsuccessful operation
    */
   private async runWithConnection<TResult>(
     sql: string,
@@ -170,9 +174,9 @@ export class ExecuteBase {
       queryTimer,
       queryId
     );
-    queryTimer.start();
-    let operationError: ServerError | undefined;
+    let operationError: Error | undefined;
     try {
+      queryTimer.start();
       const [result, rowCount] = await runInKitCall(
         async (): Promise<[TResult, number | undefined]> => {
           const operationResult = await runOperation(client, optionsCommands);
@@ -182,13 +186,14 @@ export class ExecuteBase {
       queryTimer.success(rowCount);
       return result;
     } catch (error: unknown) {
-      const serverError = ServerError.ENSURE_SERVER_ERROR({
+      const serverError = ServerError.ensure({
         error,
         errorId: queryId,
       });
-      queryTimer.error(serverError);
-      operationError = serverError;
-      throw serverError;
+      operationError = reportOperationError(serverError, () => {
+        queryTimer.error(serverError);
+      });
+      throw operationError;
     } finally {
       await this.releaseEntityManager(client, operationError);
     }
@@ -198,6 +203,10 @@ export class ExecuteBase {
    * Takes a connection from the pool before the query is reported as started.
    * A pool that never hands one over produces a failure line and nothing else,
    * so the log never shows a query that did not run.
+   * @param mode - selects the source connection pool.
+   * @param queryTimer - reports acquisition failure for this query.
+   * @param queryId - identifies the query when wrapping the acquisition error.
+   * @returns the connected entity manager.
    */
   private async acquireEntityManager(
     mode: TConnectionMode,
@@ -207,12 +216,13 @@ export class ExecuteBase {
     try {
       return await this.connectionBase.getEntityManager(mode);
     } catch (error: unknown) {
-      const serverError = ServerError.ENSURE_SERVER_ERROR({
+      const serverError = ServerError.ensure({
         error,
         errorId: queryId,
       });
-      queryTimer.error(serverError);
-      throw serverError;
+      throw reportOperationError(serverError, () => {
+        queryTimer.error(serverError);
+      });
     }
   }
 
@@ -225,23 +235,26 @@ export class ExecuteBase {
     return Array.isArray(result) ? result.length : undefined;
   }
 
-  /** Preserves both failures when an operation and its mandatory release fail. */
+  /**
+   * Returns the connection to the pool and preserves any earlier failure.
+   * @param client - the acquired manager to release.
+   * @param operationError - the failure already raised by the operation, if any.
+   * @throws the release failure, grouped with the operation failure if both occurred.
+   */
   private async releaseEntityManager(
     client: EntityManager,
-    operationError: ServerError | undefined
+    operationError: Error | undefined
   ): Promise<void> {
-    let capturedReleaseError: unknown;
-    let hasReleaseFailed = false;
+    let releaseFailure: { error: unknown } | undefined;
     try {
       await this.connectionBase.releaseEntityManager(client);
     } catch (releaseError: unknown) {
       if (!operationError) throw releaseError;
-      capturedReleaseError = releaseError;
-      hasReleaseFailed = true;
+      releaseFailure = { error: releaseError };
     }
-    if (hasReleaseFailed) {
+    if (releaseFailure) {
       throw new AggregateError(
-        [operationError, capturedReleaseError],
+        [operationError, releaseFailure.error],
         'Database operation and connection release both failed',
         { cause: operationError }
       );

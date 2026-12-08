@@ -157,7 +157,7 @@ export class TypeOrmProcedureKit {
     } catch (error: unknown) {
       // Not an async method: the shared initPromise must be handed out unchanged, so the
       // guard's error is turned into a rejection here.
-      return Promise.reject(ServerError.ENSURE_SERVER_ERROR({ error }));
+      return Promise.reject(ServerError.ensure({ error }));
     }
     if (this.state === 'ready') return Promise.resolve();
     if (this.initPromise) return this.initPromise;
@@ -195,7 +195,7 @@ export class TypeOrmProcedureKit {
             this.databaseInitializerBase.resetAfterFailedInitialization();
             this.state = 'new';
           } catch (error) {
-            rollbackErrors.push(ServerError.ENSURE_SERVER_ERROR({ error }));
+            rollbackErrors.push(ServerError.ensure({ error }));
             this.state = 'destroyed';
           }
         } else {
@@ -212,7 +212,7 @@ export class TypeOrmProcedureKit {
       if (rollbackErrors.length > 0) {
         throw new AggregateError(
           [
-            ServerError.ENSURE_SERVER_ERROR({
+            ServerError.ensure({
               error: initializationError,
             }),
             ...rollbackErrors,
@@ -575,7 +575,7 @@ export class TypeOrmProcedureKit {
         this.logger.log('Notifications cleanup completed');
       }
     } catch (error: unknown) {
-      const cleanupError = ServerError.ENSURE_SERVER_ERROR({ error });
+      const cleanupError = ServerError.ensure({ error });
       errors.push(cleanupError);
       this.logger.error(`Notification cleanup error: ${cleanupError.message}`);
     }
@@ -583,7 +583,7 @@ export class TypeOrmProcedureKit {
     try {
       await procedureListBase?.destroy();
     } catch (error: unknown) {
-      const cleanupError = ServerError.ENSURE_SERVER_ERROR({ error });
+      const cleanupError = ServerError.ensure({ error });
       errors.push(cleanupError);
       this.logger.error(
         `Procedure metadata cleanup error: ${cleanupError.message}`
@@ -594,9 +594,11 @@ export class TypeOrmProcedureKit {
       if (this.databaseInitializerBase.isDataSourceInitialized) {
         await this.databaseInitializerBase.appDataSource.destroy();
         this.logger.log('DataSource destroyed');
+      } else if (namingCache === 'destroy-naming-cache') {
+        await this.databaseInitializerBase.finishFailedBootstrapCleanup();
       }
     } catch (error: unknown) {
-      const cleanupError = ServerError.ENSURE_SERVER_ERROR({ error });
+      const cleanupError = ServerError.ensure({ error });
       errors.push(cleanupError);
       this.logger.error(`DataSource destroy error: ${cleanupError.message}`);
     }
@@ -616,7 +618,7 @@ export class TypeOrmProcedureKit {
       this.databaseInitializerBase.caseSettings.strategy.destroy();
       return [];
     } catch (error: unknown) {
-      const cleanupError = ServerError.ENSURE_SERVER_ERROR({ error });
+      const cleanupError = ServerError.ensure({ error });
       this.logger.error(`Case strategy cleanup error: ${cleanupError.message}`);
       return [cleanupError];
     }
@@ -649,13 +651,13 @@ export class TypeOrmProcedureKit {
     try {
       await this.destroy();
     } catch (error: unknown) {
-      const shutdownError = ServerError.ENSURE_SERVER_ERROR({ error });
+      const shutdownError = ServerError.ensure({ error });
       this.logger.error(`Shutdown error: ${shutdownError.message}`);
     } finally {
       try {
         process.kill(process.pid, signal);
       } catch (error: unknown) {
-        const signalError = ServerError.ENSURE_SERVER_ERROR({ error });
+        const signalError = ServerError.ensure({ error });
         this.logger.error(
           `Failed to re-send ${signal} after shutdown: ${signalError.message}`
         );

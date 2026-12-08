@@ -13,6 +13,17 @@ import { OrmUtils } from '../util/OrmUtils.js';
 import { Brackets } from './Brackets.js';
 import { QueryExpressionMap } from './QueryExpressionMap.js';
 
+import type { TFunction } from '../../types/utility.types.js';
+import type { EntityTarget } from '../common/EntityTarget.js';
+import type { ObjectLiteral } from '../common/ObjectLiteral.js';
+import type { DataSource } from '../data-source/DataSource.js';
+import type { TIdentifierQuoting } from '../data-source/DataSourceOptions.js';
+import type { Driver, ReturningType } from '../driver/Driver.js';
+import type { OracleDriver } from '../driver/oracle/OracleDriver.js';
+import type { FindOperator } from '../find-options/FindOperator.js';
+import type { ColumnMetadata } from '../metadata/ColumnMetadata.js';
+import type { EntityMetadata } from '../metadata/EntityMetadata.js';
+import type { QueryRunner } from '../query-runner/QueryRunner.js';
 import type { Alias } from './Alias.js';
 import type { DeleteQueryBuilder } from './DeleteQueryBuilder.js';
 import type { InsertQueryBuilder } from './InsertQueryBuilder.js';
@@ -25,17 +36,6 @@ import type { SoftDeleteQueryBuilder } from './SoftDeleteQueryBuilder.js';
 import type { UpdateQueryBuilder } from './UpdateQueryBuilder.js';
 import type { WhereClause, WhereClauseCondition } from './WhereClause.js';
 import type { WhereExpressionBuilder } from './WhereExpressionBuilder.js';
-import type { TFunction } from '../../types/utility.types.js';
-import type { EntityTarget } from '../common/EntityTarget.js';
-import type { ObjectLiteral } from '../common/ObjectLiteral.js';
-import type { DataSource } from '../data-source/DataSource.js';
-import type { TIdentifierQuoting } from '../data-source/DataSourceOptions.js';
-import type { Driver, ReturningType } from '../driver/Driver.js';
-import type { OracleDriver } from '../driver/oracle/OracleDriver.js';
-import type { FindOperator } from '../find-options/FindOperator.js';
-import type { ColumnMetadata } from '../metadata/ColumnMetadata.js';
-import type { EntityMetadata } from '../metadata/EntityMetadata.js';
-import type { QueryRunner } from '../query-runner/QueryRunner.js';
 
 const WRITE_QUERY_TYPES = new Set([
   'update',

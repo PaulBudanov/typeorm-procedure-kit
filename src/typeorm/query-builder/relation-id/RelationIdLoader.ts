@@ -3,13 +3,13 @@ import { DriverUtils } from '../../driver/DriverUtils.js';
 import { TypeORMError } from '../../error/TypeORMError.js';
 import { OrmUtils } from '../../util/OrmUtils.js';
 
-import type { RelationIdAttribute } from './RelationIdAttribute.js';
-import type { RelationIdLoadResult } from './RelationIdLoadResult.js';
 import type { ObjectLiteral } from '../../common/ObjectLiteral.js';
 import type { DataSource } from '../../data-source/DataSource.js';
 import type { TIdentifierQuoting } from '../../data-source/DataSourceOptions.js';
 import type { ColumnMetadata } from '../../metadata/ColumnMetadata.js';
 import type { QueryRunner } from '../../query-runner/QueryRunner.js';
+import type { RelationIdAttribute } from './RelationIdAttribute.js';
+import type { RelationIdLoadResult } from './RelationIdLoadResult.js';
 
 export class RelationIdLoader {
   // -------------------------------------------------------------------------

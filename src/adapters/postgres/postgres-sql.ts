@@ -1,6 +1,6 @@
 import { SqlIdentifier } from '../../utils/sql-identifier.js';
 
-class PostgreSqlCommandApi {
+class PostgresSqlCommandApi {
   public readonly ['SQL_GET_PACKAGE_INFO'] = `
     WITH procedure_arguments AS (
       SELECT
@@ -104,6 +104,6 @@ class PostgreSqlCommandApi {
   }
 }
 
-const postgreSqlCommand = new PostgreSqlCommandApi();
+const postgresSqlCommand = new PostgresSqlCommandApi();
 
-export { postgreSqlCommand as PostgreSqlCommand };
+export { postgresSqlCommand as PostgresSqlCommand };

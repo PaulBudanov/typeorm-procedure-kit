@@ -4,11 +4,10 @@ import { SqlIdentifier } from '../../utils/sql-identifier.js';
 import { readPayloadValue } from '../abstract/procedure-payload-reader.js';
 
 import {
-  assertSupportedPostgreComposite,
-  quotePostgreCompositeType,
-} from './postgre-composite.js';
+  assertSupportedPostgresComposite,
+  quotePostgresCompositeType,
+} from './postgres-composite.js';
 
-import type { PostgrePortalName } from './postgre-portal-name.js';
 import type {
   IProcedureStructuredField,
   IProcedureStructuredType,
@@ -20,13 +19,14 @@ import type {
   IBindingsObjectReturn,
   IProcedureOutBinding,
 } from '../../types/utility.types.js';
+import type { PostgresPortalName } from './postgres-portal-name.js';
 
 /** Builds PostgreSQL CALL bindings without owning execution or result fetching. */
-export class PostgreProcedureBindings {
+export class PostgresProcedureBindings {
   private static readonly REF_CURSOR_TYPE = 'refcursor';
 
   public constructor(
-    private readonly portalNames: PostgrePortalName,
+    private readonly portalNames: PostgresPortalName,
     private readonly caseStrategy: IColumnNameTransformStrategy
   ) {}
 
@@ -70,7 +70,7 @@ export class PostgreProcedureBindings {
       let logValue: unknown;
       const structuredType = argument.structuredType;
       if (structuredType !== undefined) {
-        assertSupportedPostgreComposite(argument.argumentType, structuredType);
+        assertSupportedPostgresComposite(argument.argumentType, structuredType);
         if (argument.mode !== 'IN') {
           outBindings.push({
             name: argument.argumentName,
@@ -100,7 +100,7 @@ export class PostgreProcedureBindings {
       } else {
         const isCursor =
           argument.argumentType.toLowerCase() ===
-          PostgreProcedureBindings.REF_CURSOR_TYPE;
+          PostgresProcedureBindings.REF_CURSOR_TYPE;
         if (argument.mode !== 'IN') {
           outBindings.push({
             name: argument.argumentName,
@@ -158,7 +158,7 @@ export class PostgreProcedureBindings {
     value: unknown,
     argumentName: string
   ): string {
-    const qualifiedType = quotePostgreCompositeType(structuredType);
+    const qualifiedType = quotePostgresCompositeType(structuredType);
     if (mode === 'OUT') return `NULL::${qualifiedType}`;
     const normalizedValue = this.normalizeCompositeInput(
       value,

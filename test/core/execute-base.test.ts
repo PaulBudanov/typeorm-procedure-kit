@@ -3,7 +3,7 @@ import { AsyncResource } from 'node:async_hooks';
 import { types as pgTypes } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
-import { PostgreSerializer } from '../../src/adapters/postgres/postgre-serializer.js';
+import { PostgresSerializer } from '../../src/adapters/postgres/postgres-serializer.js';
 import { ExecuteBase } from '../../src/core/execute-base.js';
 import { ProcedureListBase } from '../../src/core/procedure-list-base.js';
 import { isInKitCall } from '../../src/utils/kit-call-context.js';
@@ -282,6 +282,37 @@ describe('ExecuteBase', (): void => {
     expect(acquisitionOrder).toEqual(['acquired', 'started']);
   });
 
+  it('releases the acquired manager when the start log fails', async (): Promise<void> => {
+    const manager = {};
+    const startError = new Error('start log failed');
+    const connectionBase = {
+      getEntityManager: vi.fn().mockResolvedValue(manager),
+      releaseEntityManager: vi.fn().mockResolvedValue(undefined),
+    };
+    const logger = createLogger();
+    logger.log.mockImplementationOnce(() => {
+      throw startError;
+    });
+    const adapter = createAdapterMock({ execute: vi.fn() });
+    const executeBase = new ExecuteBase(
+      connectionBase as never,
+      adapter,
+      logger
+    );
+
+    await expect(
+      executeBase.execute('select 1', [], [], { queryId: 'failed-start' })
+    ).rejects.toMatchObject({
+      name: 'ServerError',
+      errorId: 'failed-start',
+      cause: startError,
+    });
+    expect(adapter.execute).not.toHaveBeenCalled();
+    expect(connectionBase.releaseEntityManager).toHaveBeenCalledExactlyOnceWith(
+      manager
+    );
+  });
+
   it('throws for a multi-row result whose first row is an error envelope', async (): Promise<void> => {
     const manager = {};
     const connectionBase = {
@@ -392,6 +423,45 @@ describe('ExecuteBase', (): void => {
       ],
       cause: expect.objectContaining({ message: 'query failed' }),
     });
+  });
+
+  it('preserves the query error when error reporting and release also fail', async (): Promise<void> => {
+    const manager = {};
+    const operationError = new Error('query failed');
+    const loggingError = new Error('error log failed');
+    const releaseError = new Error('release failed');
+    const connectionBase = {
+      getEntityManager: vi.fn().mockResolvedValue(manager),
+      releaseEntityManager: vi.fn().mockRejectedValue(releaseError),
+    };
+    const logger = createLogger();
+    logger.error.mockImplementationOnce(() => {
+      throw loggingError;
+    });
+    const executeBase = new ExecuteBase(
+      connectionBase as never,
+      createAdapterMock({ execute: vi.fn().mockRejectedValue(operationError) }),
+      logger
+    );
+
+    const queryFailure = expect.objectContaining({
+      name: 'ServerError',
+      errorId: 'failed-query',
+      cause: operationError,
+    });
+    const reportingFailure = expect.objectContaining({
+      errors: [queryFailure, loggingError],
+      cause: queryFailure,
+    });
+    await expect(
+      executeBase.execute('select 1', [], [], { queryId: 'failed-query' })
+    ).rejects.toMatchObject({
+      errors: [reportingFailure, releaseError],
+      cause: reportingFailure,
+    });
+    expect(connectionBase.releaseEntityManager).toHaveBeenCalledExactlyOnceWith(
+      manager
+    );
   });
 
   it('logs the returned row count for a rowset result', async (): Promise<void> => {
@@ -530,7 +600,7 @@ describe('ExecuteBase', (): void => {
   it('checks the kit metadata query strictly, as part of a kit call', async (): Promise<void> => {
     // Nothing in ProcedureListBase marks the query: it is strict because it runs through
     // ExecuteBase, as `call()` and `callSqlTransaction()` do.
-    const serializer = new PostgreSerializer(createLogger(), {
+    const serializer = new PostgresSerializer(createLogger(), {
       isNeedRegisterDefaultSerializers: false,
       caseStrategy: {
         transformColumnName: (value: string): string => value.toLowerCase(),

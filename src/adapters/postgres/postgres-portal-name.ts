@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import { ServerError } from '../../utils/server-error.js';
 
 /** Policy error that carries the only server value safe to close explicitly. */
-export class PostgreUnnamedPortalError extends ServerError {
+export class PostgresUnnamedPortalError extends ServerError {
   public constructor(
     public readonly portalName: string,
     argumentName: string
@@ -11,12 +11,13 @@ export class PostgreUnnamedPortalError extends ServerError {
     super(
       `Unsafe PostgreSQL unnamed portal for cursor "${argumentName}"; refcursor outputs, including pure OUT, must return an explicit portal name`
     );
+    // Keep the error name observable to callers of the public kit API.
     this.name = 'PostgreUnnamedPortalError';
   }
 }
 
 /** PostgreSQL portal naming and SQL-identifier safety policy. */
-export class PostgrePortalName {
+export class PostgresPortalName {
   private static readonly MAX_NAME_BYTES = 63;
   private static readonly UNNAMED_PORTAL_PATTERN =
     /^<\s*unnamed\s+portal(?:\s[^>]*)?>$/iu;
@@ -44,8 +45,8 @@ export class PostgrePortalName {
       );
     }
     this.assertCommonSafety(value, argumentName);
-    if (PostgrePortalName.UNNAMED_PORTAL_PATTERN.test(value.trim())) {
-      throw new PostgreUnnamedPortalError(value, argumentName);
+    if (PostgresPortalName.UNNAMED_PORTAL_PATTERN.test(value.trim())) {
+      throw new PostgresUnnamedPortalError(value, argumentName);
     }
     return value;
   }
@@ -56,7 +57,7 @@ export class PostgrePortalName {
 
   private assertSafe(value: string, argumentName: string): string {
     this.assertCommonSafety(value, argumentName);
-    if (PostgrePortalName.UNNAMED_PORTAL_PATTERN.test(value.trim())) {
+    if (PostgresPortalName.UNNAMED_PORTAL_PATTERN.test(value.trim())) {
       throw new ServerError(
         `Unsafe PostgreSQL portal name for cursor "${argumentName}"`
       );
@@ -67,7 +68,7 @@ export class PostgrePortalName {
   private assertCommonSafety(value: string, argumentName: string): void {
     if (
       /\p{Cc}/u.test(value) ||
-      Buffer.byteLength(value, 'utf8') > PostgrePortalName.MAX_NAME_BYTES
+      Buffer.byteLength(value, 'utf8') > PostgresPortalName.MAX_NAME_BYTES
     ) {
       throw new ServerError(
         `Unsafe PostgreSQL portal name for cursor "${argumentName}"`

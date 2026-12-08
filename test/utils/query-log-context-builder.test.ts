@@ -1,7 +1,7 @@
 import { types as pgTypes } from 'pg';
 import { describe, expect, it } from 'vitest';
 
-import { PostgreAdapter } from '../../src/adapters/postgres/postgre-adapter.js';
+import { PostgresAdapter } from '../../src/adapters/postgres/postgres-adapter.js';
 import { QueryLogContextBuilder } from '../../src/utils/query-log-context-builder.js';
 import { QueryLogContextStorage } from '../../src/utils/query-log-context.js';
 import { QueryTimer } from '../../src/utils/query-timer.js';
@@ -27,8 +27,8 @@ const profileStructuredType = {
   ],
 } satisfies IProcedureStructuredType;
 
-function createPostgreAdapter(): PostgreAdapter {
-  return new PostgreAdapter(
+function createPostgresAdapter(): PostgresAdapter {
+  return new PostgresAdapter(
     { options: { replication: { master: {} } } } as never,
     createLogger(),
     {
@@ -48,7 +48,7 @@ function logProcedureCall(
   processName: Lowercase<string>,
   payload: object
 ): string {
-  const adapter = createPostgreAdapter();
+  const adapter = createPostgresAdapter();
   const {
     paramExecuteString,
     bindings,

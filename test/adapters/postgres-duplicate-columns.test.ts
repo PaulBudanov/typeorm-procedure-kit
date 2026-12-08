@@ -4,8 +4,8 @@ import { Readable } from 'node:stream';
 import { types as pgTypes } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
-import { PostgreAdapter } from '../../src/adapters/postgres/postgre-adapter.js';
-import { PostgreSerializer } from '../../src/adapters/postgres/postgre-serializer.js';
+import { PostgresAdapter } from '../../src/adapters/postgres/postgres-adapter.js';
+import { PostgresSerializer } from '../../src/adapters/postgres/postgres-serializer.js';
 import { ExecuteBase } from '../../src/core/execute-base.js';
 import { PostgresDriver } from '../../src/typeorm/driver/postgres/PostgresDriver.js';
 import { PostgresQueryRunner } from '../../src/typeorm/driver/postgres/PostgresQueryRunner.js';
@@ -115,8 +115,8 @@ const lowerCaseStrategy = {
 
 function createSerializer(
   logger: ITestLogger = createLogger()
-): PostgreSerializer {
-  return new PostgreSerializer(logger, {
+): PostgresSerializer {
+  return new PostgresSerializer(logger, {
     isNeedRegisterDefaultSerializers: false,
     caseStrategy: lowerCaseStrategy,
   });
@@ -138,7 +138,7 @@ const JOINED_ID_COLLISION =
  * @returns the renamed rows, or the rejection the serializer raised.
  */
 async function transformInKitCall(
-  serializer: PostgreSerializer,
+  serializer: PostgresSerializer,
   result: IPgResult
 ): Promise<Array<unknown>> {
   return runInKitCall(
@@ -289,7 +289,7 @@ describe('PostgreSQL result columns that share one name', (): void => {
 });
 
 /**
- * Wires a PostgreAdapter to a real PostgresQueryRunner. The driver object carries the real
+ * Wires a PostgresAdapter to a real PostgresQueryRunner. The driver object carries the real
  * `PostgresDriver` result-handling methods, so the rows and fields reach the serializer along the
  * production path: runner → `driver.transformResultRows` → the adapter's row transformer.
  *
@@ -345,7 +345,7 @@ function createRunnerFactory(options: {
     }
   );
   Object.assign(dataSource, { driver });
-  const adapter = new PostgreAdapter(
+  const adapter = new PostgresAdapter(
     dataSource as never,
     options.logger ?? createLogger(),
     {

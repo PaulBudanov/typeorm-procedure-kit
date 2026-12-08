@@ -3,7 +3,7 @@ import { types as pgTypes } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
 import { OracleSerializer } from '../../src/adapters/oracle/oracle-serializer.js';
-import { PostgreSerializer } from '../../src/adapters/postgres/postgre-serializer.js';
+import { PostgresSerializer } from '../../src/adapters/postgres/postgres-serializer.js';
 import { runInKitCall } from '../../src/utils/kit-call-context.js';
 import { ServerError } from '../../src/utils/server-error.js';
 import { createLogger } from '../support/helpers.js';
@@ -28,15 +28,15 @@ function createOracleSerializer(
   });
 }
 
-function createPostgreSerializer(): PostgreSerializer {
-  return new PostgreSerializer(createLogger(), {
+function createPostgresSerializer(): PostgresSerializer {
+  return new PostgresSerializer(createLogger(), {
     isNeedRegisterDefaultSerializers: false,
     caseStrategy,
   });
 }
 
 const VENDOR_SERIALIZERS = [
-  ['PostgreSQL', createPostgreSerializer],
+  ['PostgreSQL', createPostgresSerializer],
   ['Oracle', (): OracleSerializer => createOracleSerializer()],
 ] as const;
 
@@ -69,11 +69,11 @@ function getOracleConverter(
 
 describe('database serializers', (): void => {
   it('isolates registrations and deletion across database instances', (): void => {
-    const first = new PostgreSerializer(createLogger(), {
+    const first = new PostgresSerializer(createLogger(), {
       isNeedRegisterDefaultSerializers: false,
       caseStrategy,
     });
-    const second = new PostgreSerializer(createLogger(), {
+    const second = new PostgresSerializer(createLogger(), {
       isNeedRegisterDefaultSerializers: false,
       caseStrategy,
     });
@@ -97,6 +97,12 @@ describe('database serializers', (): void => {
     expect(firstParser('value')).toBe('first');
     expect(secondParser('value')).toBe('second');
     expect(
+      first.getTypeOverrides().getTypeParser(pgTypes.builtins.VARCHAR, 'binary')
+    ).toBe(pgTypes.getTypeParser(pgTypes.builtins.VARCHAR, 'binary'));
+    expect(first.getTypeOverrides().getTypeParser(pgTypes.builtins.INT4)).toBe(
+      pgTypes.getTypeParser(pgTypes.builtins.INT4)
+    );
+    expect(
       getOracleConverter(oracle, oracledb.DB_TYPE_VARCHAR)?.('value')
     ).toBe('oracle');
 
@@ -111,7 +117,7 @@ describe('database serializers', (): void => {
   it.each(['single', 'all'] as const)(
     'applies JSON strategies to JSON and JSONB and restores both after %s deletion',
     (deletion): void => {
-      const serializer = new PostgreSerializer(createLogger(), {
+      const serializer = new PostgresSerializer(createLogger(), {
         isNeedRegisterDefaultSerializers: false,
         caseStrategy,
       });
@@ -144,7 +150,7 @@ describe('database serializers', (): void => {
   it.each(['TIMESTAMP_TZ', 'TIMESTAMP_LTZ'] as const)(
     'preserves the other temporal strategy after deleting %s',
     (deletedType): void => {
-      const serializer = new PostgreSerializer(createLogger(), {
+      const serializer = new PostgresSerializer(createLogger(), {
         isNeedRegisterDefaultSerializers: false,
         caseStrategy,
       });
@@ -175,7 +181,7 @@ describe('database serializers', (): void => {
   );
 
   it('rejects transformed column collisions inside a kit call without including values', async (): Promise<void> => {
-    const serializer = new PostgreSerializer(createLogger(), {
+    const serializer = new PostgresSerializer(createLogger(), {
       isNeedRegisterDefaultSerializers: false,
       caseStrategy,
     });
@@ -194,7 +200,7 @@ describe('database serializers', (): void => {
 
   it('warns about transformed column collisions outside a kit call without including values', (): void => {
     const logger = createLogger();
-    const serializer = new PostgreSerializer(logger, {
+    const serializer = new PostgresSerializer(logger, {
       isNeedRegisterDefaultSerializers: false,
       caseStrategy,
     });
@@ -214,7 +220,7 @@ describe('database serializers', (): void => {
 
   it('reports both source columns for collisions from a custom strategy', async (): Promise<void> => {
     const logger = createLogger();
-    const serializer = new PostgreSerializer(logger, {
+    const serializer = new PostgresSerializer(logger, {
       isNeedRegisterDefaultSerializers: false,
       caseStrategy: {
         ...caseStrategy,
@@ -238,7 +244,7 @@ describe('database serializers', (): void => {
   });
 
   it('preserves prototype-like result columns as own properties', (): void => {
-    const serializer = new PostgreSerializer(createLogger(), {
+    const serializer = new PostgresSerializer(createLogger(), {
       isNeedRegisterDefaultSerializers: false,
       caseStrategy,
     });
@@ -256,7 +262,7 @@ describe('database serializers', (): void => {
     const globalDateParser = pgTypes.getTypeParser(pgTypes.builtins.DATE) as (
       value: string
     ) => unknown;
-    const serializer = new PostgreSerializer(logger, {
+    const serializer = new PostgresSerializer(logger, {
       isNeedRegisterDefaultSerializers: false,
       caseStrategy,
     });
@@ -299,7 +305,7 @@ describe('database serializers', (): void => {
   });
 
   it('registers all opt-in PostgreSQL temporal defaults', (): void => {
-    const serializer = new PostgreSerializer(createLogger(), {
+    const serializer = new PostgresSerializer(createLogger(), {
       isNeedRegisterDefaultSerializers: true,
       caseStrategy,
     });
@@ -326,7 +332,7 @@ describe('database serializers', (): void => {
   });
 
   it('preserves PostgreSQL refcursor portal values with transformed keys', (): void => {
-    const serializer = new PostgreSerializer(createLogger(), {
+    const serializer = new PostgresSerializer(createLogger(), {
       isNeedRegisterDefaultSerializers: false,
       caseStrategy,
     });
@@ -391,6 +397,36 @@ describe('database serializers', (): void => {
     expect(serializer.serializeValue('TIMESTAMP_TZ', value)).toBe(value);
   });
 
+  it.each([
+    ['CHAR', oracledb.DB_TYPE_NCHAR, 'Ж   ', 'NCHAR'],
+    ['VARCHAR', oracledb.DB_TYPE_NVARCHAR, 'ёлка', 'NVARCHAR2'],
+  ] as const)(
+    'routes national Oracle fetch values through the %s strategy',
+    (serializerType, dbType, value, databaseType): void => {
+      const serializer = createOracleSerializer();
+      expect(getOracleConverter(serializer, dbType)).toBeUndefined();
+
+      serializer.setSerializer({
+        serializerType,
+        strategy: (input: TSerializerInput<'CHAR' | 'VARCHAR'>) => input,
+      });
+
+      expect(getOracleConverter(serializer, dbType)?.(value)).toEqual({
+        serializerType,
+        value,
+        context: {
+          source: 'fetch',
+          database: 'oracle',
+          name: 'created_at',
+          databaseType,
+        },
+      });
+
+      serializer.deleteSerializer({ serializerType });
+      expect(getOracleConverter(serializer, dbType)).toBeUndefined();
+    }
+  );
+
   it('rejects invalid temporal values and unzoned zoned strings', (): void => {
     const serializer = createOracleSerializer(true);
     serializer.registerFetchHandlerHook();
@@ -407,6 +443,24 @@ describe('database serializers', (): void => {
     expect(() =>
       serializer.serializeValue('DATE', '2024-02-31 03:04:05')
     ).toThrow(ServerError);
+  });
+
+  it('resolves Thin XML conversion before invoking the Oracle strategy', async (): Promise<void> => {
+    const serializer = createOracleSerializer();
+    const strategy = vi.fn(
+      ({ value }: TSerializerInput<'XML'>): string =>
+        `converted:${Buffer.isBuffer(value) ? value.toString() : value}`
+    );
+    serializer.setSerializer({ serializerType: 'XML', strategy });
+    const convert = getOracleConverter(serializer, oracledb.DB_TYPE_XMLTYPE);
+
+    expect(convert?.('<thick/>')).toBe('converted:<thick/>');
+    await expect(convert?.(Promise.resolve('<thin/>'))).resolves.toBe(
+      'converted:<thin/>'
+    );
+    const readError = new Error('XML read failed');
+    await expect(convert?.(Promise.reject(readError))).rejects.toBe(readError);
+    expect(strategy).toHaveBeenCalledTimes(2);
   });
 
   it('does not JSON stringify native Oracle JSON objects', (): void => {
@@ -477,7 +531,7 @@ describe('database serializers', (): void => {
         });
       }, 'Serializer strategy for DATE must be a function');
       expect(serializer.serializerMapping.size).toBe(0);
-      if (serializer instanceof PostgreSerializer) {
+      if (serializer instanceof PostgresSerializer) {
         expect(
           serializer.getTypeOverrides().getTypeParser(pgTypes.builtins.DATE)
         ).toBe(pgTypes.getTypeParser(pgTypes.builtins.DATE));

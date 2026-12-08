@@ -23,13 +23,13 @@ import { DriverUtils } from '../DriverUtils.js';
 import { Query } from '../Query.js';
 import { MetadataTableType } from '../types/MetadataTableType.js';
 
-import type { PostgresDriver } from './PostgresDriver.js';
 import type { ObjectLiteral } from '../../common/ObjectLiteral.js';
 import type { QueryRunner } from '../../query-runner/QueryRunner.js';
 import type { TableIndexOptions } from '../../schema-builder/options/TableIndexOptions.js';
 import type { ColumnType } from '../types/ColumnTypes.js';
 import type { IsolationLevel } from '../types/IsolationLevel.js';
 import type { ReplicationMode } from '../types/ReplicationMode.js';
+import type { PostgresDriver } from './PostgresDriver.js';
 import type { FieldDef, PoolClient } from 'pg';
 import type QueryStreamType from 'pg-query-stream';
 import type { Readable } from 'stream';
@@ -367,11 +367,32 @@ export class PostgresQueryRunner
     parameters?: Array<unknown>,
     useStructuredResult = false
   ): Promise<unknown> {
+    return this.executeQuery(
+      query,
+      parameters,
+      useStructuredResult,
+      'application'
+    );
+  }
+
+  /** Reads native column names and values for a fork-owned catalog query. */
+  private async queryCatalog<T = unknown>(
+    query: string,
+    parameters?: Array<unknown>
+  ): Promise<T> {
+    return (await this.executeQuery(query, parameters, false, 'catalog')) as T;
+  }
+
+  /** Executes a query with shared logging, events, and error handling. */
+  private async executeQuery(
+    query: string,
+    parameters: Array<unknown> | undefined,
+    useStructuredResult: boolean,
+    kind: 'application' | 'catalog'
+  ): Promise<unknown> {
     if (this.isReleased) throw new QueryRunnerAlreadyReleasedError();
 
-    await this.connect();
-
-    const databaseConnection = this.databaseConnection;
+    const client = await this.connect();
 
     this.driver.connection.logger.logQuery(query, parameters, this);
     await this.broadcaster.broadcast('BeforeQuery', query, parameters);
@@ -380,11 +401,15 @@ export class PostgresQueryRunner
 
     try {
       const queryStartTime = Date.now();
-      const raw = (await (databaseConnection as PoolClient).query(
-        query,
-        parameters
-      )) as unknown;
-      if (this.hasArrayProperty(raw, 'rows')) {
+      const raw: unknown =
+        kind === 'catalog'
+          ? await client.query({
+              text: query,
+              values: parameters,
+              types: this.driver.postgres.types,
+            })
+          : await client.query(query, parameters);
+      if (kind === 'application' && this.hasArrayProperty(raw, 'rows')) {
         const rawRecord = raw as Record<string, unknown>;
         rawRecord.rows = this.driver.transformResultRows(
           rawRecord.rows as Array<unknown>,
@@ -596,7 +621,7 @@ export class PostgresQueryRunner
    * Loads currently using database
    */
   public async getCurrentDatabase(): Promise<string> {
-    const query = await this.query(`SELECT * FROM current_database()`);
+    const query = await this.queryCatalog(`SELECT * FROM current_database()`);
     if (Array.isArray(query) && query.length > 0) {
       const firstRow = query[0] as unknown;
       if (
@@ -615,7 +640,7 @@ export class PostgresQueryRunner
    * Checks if schema with the given name exist.
    */
   public async hasSchema(schema: string): Promise<boolean> {
-    const result = await this.query(
+    const result = await this.queryCatalog(
       `SELECT * FROM "information_schema"."schemata" WHERE "schema_name" = $1`,
       [schema]
     );
@@ -626,7 +651,7 @@ export class PostgresQueryRunner
    * Loads currently using database schema
    */
   public async getCurrentSchema(): Promise<string> {
-    const query = await this.query(`SELECT * FROM current_schema()`);
+    const query = await this.queryCatalog(`SELECT * FROM current_schema()`);
     if (Array.isArray(query) && query.length > 0) {
       const firstRow = query[0] as unknown;
       if (
@@ -652,7 +677,7 @@ export class PostgresQueryRunner
     }
 
     const sql = `SELECT * FROM "information_schema"."tables" WHERE "table_schema" = $1 AND "table_name" = $2`;
-    const result = await this.query(sql, [
+    const result = await this.queryCatalog(sql, [
       parsedTableName.schema,
       parsedTableName.tableName,
     ]);
@@ -673,7 +698,7 @@ export class PostgresQueryRunner
     }
 
     const sql = `SELECT * FROM "information_schema"."columns" WHERE "table_schema" = $1 AND "table_name" = $2 AND "column_name" = $3`;
-    const result = await this.query(sql, [
+    const result = await this.queryCatalog(sql, [
       parsedTableName.schema,
       parsedTableName.tableName,
       columnName,
@@ -3171,7 +3196,7 @@ export class PostgresQueryRunner
         `SELECT 'DROP VIEW IF EXISTS "' || schemaname || '"."' || viewname || '" CASCADE;' as "query" ` +
         `FROM "pg_views" WHERE "schemaname" IN (${schemaNamesString}) AND "viewname" NOT IN ('geography_columns', 'geometry_columns', 'raster_columns', 'raster_overviews')`;
       const dropViewQueries: Array<ObjectLiteral> =
-        await this.query(selectViewDropsQuery);
+        await this.queryCatalog(selectViewDropsQuery);
       for (const dropViewQuery of dropViewQueries) {
         await this.query(dropViewQuery.query as string);
       }
@@ -3182,9 +3207,8 @@ export class PostgresQueryRunner
         const selectMatViewDropsQuery =
           `SELECT 'DROP MATERIALIZED VIEW IF EXISTS "' || schemaname || '"."' || matviewname || '" CASCADE;' as "query" ` +
           `FROM "pg_matviews" WHERE "schemaname" IN (${schemaNamesString})`;
-        const dropMatViewQueries: Array<ObjectLiteral> = await this.query(
-          selectMatViewDropsQuery
-        );
+        const dropMatViewQueries: Array<ObjectLiteral> =
+          await this.queryCatalog(selectMatViewDropsQuery);
         for (const dropMatViewQuery of dropMatViewQueries) {
           await this.query(dropMatViewQuery.query as string);
         }
@@ -3195,7 +3219,7 @@ export class PostgresQueryRunner
 
       // drop tables
       const selectTableDropsQuery = `SELECT 'DROP TABLE IF EXISTS "' || schemaname || '"."' || tablename || '" CASCADE;' as "query" FROM "pg_tables" WHERE "schemaname" IN (${schemaNamesString}) AND "tablename" NOT IN ('spatial_ref_sys')`;
-      const dropTableQueries: Array<ObjectLiteral> = await this.query(
+      const dropTableQueries: Array<ObjectLiteral> = await this.queryCatalog(
         selectTableDropsQuery
       );
       for (const dropTableQuery of dropTableQueries) {
@@ -3287,8 +3311,8 @@ export class PostgresQueryRunner
         MetadataTableType.MATERIALIZED_VIEW
       }') ${viewsCondition ? `AND (${viewsCondition})` : ''}`;
 
-    const dbViews = await this.query<Array<ObjectLiteral>>(query);
-    const dbIndices: Array<ObjectLiteral> = await this.query(indicesSql);
+    const dbViews = await this.queryCatalog<Array<ObjectLiteral>>(query);
+    const dbIndices: Array<ObjectLiteral> = await this.queryCatalog(indicesSql);
     return dbViews.map((dbView: ObjectLiteral) => {
       // find index constraints of table, group them by constraint name and build TableIndex.
       const tableIndexConstraints = OrmUtils.uniq(
@@ -3354,7 +3378,7 @@ export class PostgresQueryRunner
 
     if (!tableNames) {
       const tablesSql = `SELECT "table_schema", "table_name", obj_description(('"' || "table_schema" || '"."' || "table_name" || '"')::regclass, 'pg_class') AS table_comment FROM "information_schema"."tables"`;
-      dbTables.push(...(await this.query<typeof dbTables>(tablesSql)));
+      dbTables.push(...(await this.queryCatalog<typeof dbTables>(tablesSql)));
     } else {
       const { condition: tablesCondition, parameters } =
         this.buildCatalogTableConditions(
@@ -3372,7 +3396,7 @@ export class PostgresQueryRunner
         `SELECT "table_schema", "table_name", obj_description(('"' || "table_schema" || '"."' || "table_name" || '"')::regclass, 'pg_class') AS table_comment FROM "information_schema"."tables" WHERE ` +
         tablesCondition;
       dbTables.push(
-        ...(await this.query<typeof dbTables>(tablesSql, parameters))
+        ...(await this.queryCatalog<typeof dbTables>(tablesSql, parameters))
       );
     }
 
@@ -3484,19 +3508,19 @@ export class PostgresQueryRunner
 
     // A PostgreSQL QueryRunner owns one client. Queries on that client must not
     // overlap because the driver serializes them and may emit deprecation warnings.
-    const dbColumns = await this.query<Array<ObjectLiteral>>(
+    const dbColumns = await this.queryCatalog<Array<ObjectLiteral>>(
       columnsSql,
       columnsParameters
     );
-    const dbConstraints = await this.query<Array<ObjectLiteral>>(
+    const dbConstraints = await this.queryCatalog<Array<ObjectLiteral>>(
       constraintsSql,
       constraintsParameters
     );
-    const dbIndices = await this.query<Array<ObjectLiteral>>(
+    const dbIndices = await this.queryCatalog<Array<ObjectLiteral>>(
       indicesSql,
       constraintsParameters
     );
-    const dbForeignKeys = await this.query<Array<ObjectLiteral>>(
+    const dbForeignKeys = await this.queryCatalog<Array<ObjectLiteral>>(
       foreignKeysSql,
       foreignKeysParameters
     );
@@ -3664,7 +3688,8 @@ export class PostgresQueryRunner
                   `WHERE "n"."nspname" = '${
                     dbTable.table_schema
                   }' AND "t"."typname" = '${enumName || name}'`;
-                const results: Array<ObjectLiteral> = await this.query(sql);
+                const results: Array<ObjectLiteral> =
+                  await this.queryCatalog(sql);
 
                 if (results.length) {
                   tableColumn.type = 'enum';
@@ -3697,7 +3722,8 @@ export class PostgresQueryRunner
                   `"table_schema" = '${dbColumn.table_schema}' AND ` +
                   `"table_name" = '${dbColumn.table_name}'`;
 
-                const results: Array<ObjectLiteral> = await this.query(sql);
+                const results: Array<ObjectLiteral> =
+                  await this.queryCatalog(sql);
 
                 if (results.length > 0) {
                   tableColumn.spatialFeatureType = results[0]!.type as string;
@@ -3857,7 +3883,7 @@ export class PostgresQueryRunner
                   name: tableColumn.name,
                 });
 
-                const results = await this.query<Array<ObjectLiteral>>(
+                const results = await this.queryCatalog<Array<ObjectLiteral>>(
                   asExpressionQuery.query,
                   asExpressionQuery.parameters
                 );
@@ -4186,7 +4212,8 @@ export class PostgresQueryRunner
     // see:
     //  - https://github.com/typeorm/typeorm/pull/9319
     //  - https://docs.aws.amazon.com/redshift/latest/dg/c_unsupported-postgresql-functions.html
-    const result: [{ version: string }] = await this.query(`SELECT version()`);
+    const result: [{ version: string }] =
+      await this.queryCatalog(`SELECT version()`);
 
     // Examples:
     // Postgres: "PostgreSQL 14.10 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 8.5.0 20210514 (Red Hat 8.5.0-20), 64-bit"
@@ -4282,7 +4309,7 @@ export class PostgresQueryRunner
       `INNER JOIN "pg_namespace" "n" ON "n"."oid" = "t"."typnamespace" ` +
       `WHERE "n"."nspname" IN (${schemaNames}) GROUP BY "n"."nspname", "t"."typname"`;
     const dropQueries: Array<ObjectLiteral> =
-      await this.query(selectDropsQuery);
+      await this.queryCatalog(selectDropsQuery);
     for (const dropQuery of dropQueries) {
       await this.query(dropQuery.query as string);
     }
@@ -4306,7 +4333,7 @@ export class PostgresQueryRunner
       `SELECT "n"."nspname", "t"."typname" FROM "pg_type" "t" ` +
       `INNER JOIN "pg_namespace" "n" ON "n"."oid" = "t"."typnamespace" ` +
       `WHERE "n"."nspname" = '${schema}' AND "t"."typname" = '${enumName}'`;
-    const result = await this.query<Array<ObjectLiteral>>(sql);
+    const result = await this.queryCatalog<Array<ObjectLiteral>>(sql);
     return result.length ? true : false;
   }
 
@@ -4645,7 +4672,7 @@ export class PostgresQueryRunner
       schema = await this.getCurrentSchema();
     }
 
-    const result = await this.query<
+    const result = await this.queryCatalog<
       Array<{ udt_name: string; udt_schema: string }>
     >(
       `SELECT "udt_schema", "udt_name" ` +
@@ -4704,9 +4731,9 @@ export class PostgresQueryRunner
   ): Promise<string> {
     const tableName = InstanceChecker.isTable(target) ? target.name : target;
     if (!tableName.includes('.')) {
-      const schemaResult = await this.query<Array<{ current_schema: string }>>(
-        `SELECT current_schema()`
-      );
+      const schemaResult = await this.queryCatalog<
+        Array<{ current_schema: string }>
+      >(`SELECT current_schema()`);
       const schema = schemaResult[0]
         ? schemaResult[0].current_schema
         : undefined;
@@ -4772,7 +4799,7 @@ export class PostgresQueryRunner
    * Checks if the PostgreSQL server has support for partitioned tables
    */
   protected async hasSupportForPartitionedTables(): Promise<boolean> {
-    const result = await this.query<Array<ObjectLiteral>>(
+    const result = await this.queryCatalog<Array<ObjectLiteral>>(
       `SELECT TRUE FROM information_schema.columns WHERE table_name = 'pg_class' and column_name = 'relispartition'`
     );
     return result.length ? true : false;

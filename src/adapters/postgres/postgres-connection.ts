@@ -1,13 +1,14 @@
-import { Client } from 'pg';
+// Before pg 8.15, node-postgres only provides the CommonJS module object.
+import pg from 'pg';
 
 import { DatabaseConnection } from '../abstract/database-connection.js';
 
 import type { DataSource } from '../../typeorm/data-source/DataSource.js';
 import type { PostgresConnectionOptions } from '../../typeorm/driver/postgres/PostgresConnectionOptions.js';
 import type { ILoggerModule } from '../../types/logger.types.js';
-import type { ClientConfig } from 'pg';
+import type { Client, ClientConfig } from 'pg';
 
-export class PostgreConnection extends DatabaseConnection<
+export class PostgresConnection extends DatabaseConnection<
   PostgresConnectionOptions,
   Client
 > {
@@ -43,7 +44,7 @@ export class PostgreConnection extends DatabaseConnection<
       keepAliveInitialDelayMillis: this.keepAliveInitialDelayMillis,
       connectionTimeoutMillis: this.connectionTimeoutMs,
     };
-    const client = new Client(options);
+    const client = new pg.Client(options);
     await client.connect();
     return client;
   }

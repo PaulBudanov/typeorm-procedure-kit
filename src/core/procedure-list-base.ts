@@ -5,7 +5,6 @@ import { StringUtilities } from '../utils/string-utilities.js';
 
 import { ProcedureMetadataDecoder } from './procedure-metadata-decoder.js';
 
-import type { ExecuteBase } from './execute-base.js';
 import type {
   IPackageFetchControl,
   IPackageFetchState,
@@ -17,6 +16,7 @@ import type {
   TDBMapStructure,
   TProcedureArgumentList,
 } from '../types/procedure.types.js';
+import type { ExecuteBase } from './execute-base.js';
 
 export class ProcedureListBase {
   public packagesWithProceduresList: TDBMapStructure = new Map();
@@ -101,7 +101,7 @@ export class ProcedureListBase {
     if (lastError !== undefined) {
       throw lastError instanceof Error
         ? lastError
-        : ServerError.ENSURE_SERVER_ERROR({ error: lastError });
+        : ServerError.ensure({ error: lastError });
     }
   }
 
@@ -129,7 +129,7 @@ export class ProcedureListBase {
       this.procedureNameParser.clear();
       this.clearRetryTimer(packageName);
     } catch (error: unknown) {
-      const metadataError = ServerError.ENSURE_SERVER_ERROR({ error });
+      const metadataError = ServerError.ensure({ error });
       const errorMessage = metadataError.message;
       this.logger.error(
         `Error fetching procedure list with arguments: ${errorMessage}`
@@ -172,7 +172,7 @@ export class ProcedureListBase {
       if (this.isDestroyed) return;
       void this.fetchProcedureListWithArguments(packageName).catch(
         (error: unknown) => {
-          const metadataError = ServerError.ENSURE_SERVER_ERROR({ error });
+          const metadataError = ServerError.ensure({ error });
           this.logger.error(
             `Background procedure metadata refresh failed for ${packageName}: ${metadataError.message}`
           );

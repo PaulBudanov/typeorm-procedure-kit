@@ -2,7 +2,6 @@ import { ObjectUtils } from '../util/ObjectUtils.js';
 
 import { BroadcasterResult } from './BroadcasterResult.js';
 
-import type { EntitySubscriberInterface } from './EntitySubscriberInterface.js';
 import type { TFunction } from '../../types/utility.types.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { QueryParameterValues } from '../driver/QueryParameters.js';
@@ -10,6 +9,7 @@ import type { ColumnMetadata } from '../metadata/ColumnMetadata.js';
 import type { EntityMetadata } from '../metadata/EntityMetadata.js';
 import type { RelationMetadata } from '../metadata/RelationMetadata.js';
 import type { QueryRunner } from '../query-runner/QueryRunner.js';
+import type { EntitySubscriberInterface } from './EntitySubscriberInterface.js';
 
 interface BroadcasterEvents {
   BeforeQuery: (

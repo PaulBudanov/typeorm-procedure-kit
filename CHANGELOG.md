@@ -1,28 +1,21 @@
-## [2.3.1](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v2.3.0...v2.3.1) (2026-08-13)
+# Changelog
 
+## [Unreleased]
 
-### Bug Fixes
+### Breaking changes
 
-* delete security check ([3721f12](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/3721f1254c8904434e1b4f4628e2ce8830e2f6bf))
-* error handling name ([e48f1e6](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/e48f1e617d2b9830df4c9aa19de59552606c78b7))
-* off security check ([55727d2](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/55727d2e321d1244c7b11946bb339367e0f184e2))
+- Align result-column, SQL binding, procedure payload, and error-envelope contracts for Oracle and PostgreSQL. See the [v4 migration guide](docs/MIGRATION_V4.md) for updated serializer behavior, CQN requirements, and public type names.
 
-# [2.3.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v2.2.2...v2.3.0) (2026-06-26)
+### Fixes
 
-
-### Bug Fixes
-
-* **ci:** create and use github app for release ([666ce63](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/666ce63b89ca0d0dc79d465267f50eedeace6d47))
-* **ci:** prevent release from waiting on missing security checks ([31c8d89](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/31c8d8960cdf50d4c8e07c1545bf9e39a2462a53))
-* **dependency:** change oracledb peer dependency version ([fe60dcf](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/fe60dcfc5b614f757b7dc4115cfb05d1492d06dc))
-* **query-builder:** avoid forced quoting in count distinct columns ([f6ea9fc](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/f6ea9fc202e216b147c83ef2b22eded8ad42d9cb))
-* **security:** use sha256 for internal alias hashing ([b248b9c](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/b248b9cb638d3ed881a66971d2c2cca02d2b8aad))
-* **typeorm-extend:** add check for unsafe property names ([32c6258](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/32c6258e3d0f070f1b7bc817f194c4baa2795300))
-
-
-### Features
-
-* **typeorm:** support session time zones and database column paths ([feabb8d](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/feabb8de7a4def945e30ae0847f9a4ad408396d2))
+- Keep Oracle and PostgreSQL schema introspection independent of application result naming so synchronization and migrations can read catalog columns by their database names.
+- Preserve Oracle result keys and duplicate-column checks when a pooled connection reuses a statement.
+- Restore Oracle Thick CQN delivery after a lost connection while preserving the original channel name.
+- Close PostgreSQL pools created during an unsuccessful startup. Final shutdown retries closures that failed, including those for late replica pools.
+- Release pooled connections even when query logging fails, and preserve the original error if error reporting also fails.
+- Coordinate Oracle LOB cleanup with streaming reads when materialization stops at a configured limit.
+- Reject XML serializer registration on Oracle drivers that lack XMLTYPE before changing the registry.
+- Publish separate CommonJS TypeScript declarations and include the contributor guide linked from the README.
 
 ## [3.0.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v2.3.1...v3.0.0) (2026-09-14)
 
@@ -44,6 +37,32 @@
 * **ci:** stop pinning the release manifest version in the release gate ([fe9c6fe](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/fe9c6fe2284c2edc149e96b64e8b219f7de459d8))
 * error handling logic ([1e41d1a](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/1e41d1a0dd305a684b644c7c5189296c1f4eb2a9))
 
+## [2.3.1](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v2.3.0...v2.3.1) (2026-08-13)
+
+
+### Bug Fixes
+
+* **ci:** remove the manual trigger and verified SHA input from the release workflow ([3721f12](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/3721f1254c8904434e1b4f4628e2ce8830e2f6bf))
+* error handling name ([e48f1e6](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/e48f1e617d2b9830df4c9aa19de59552606c78b7))
+* **ci:** remove release workflow steps for validating and rechecking the target commit ([55727d2](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/55727d2e321d1244c7b11946bb339367e0f184e2))
+
+## [2.3.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v2.2.2...v2.3.0) (2026-06-26)
+
+
+### Bug Fixes
+
+* **ci:** create and use github app for release ([666ce63](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/666ce63b89ca0d0dc79d465267f50eedeace6d47))
+* **ci:** prevent release from waiting on missing security checks ([31c8d89](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/31c8d8960cdf50d4c8e07c1545bf9e39a2462a53))
+* **dependency:** change oracledb peer dependency version ([fe60dcf](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/fe60dcfc5b614f757b7dc4115cfb05d1492d06dc))
+* **query-builder:** avoid forced quoting in count distinct columns ([f6ea9fc](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/f6ea9fc202e216b147c83ef2b22eded8ad42d9cb))
+* **security:** use sha256 for internal alias hashing ([b248b9c](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/b248b9cb638d3ed881a66971d2c2cca02d2b8aad))
+* **typeorm-extend:** add check for unsafe property names ([32c6258](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/32c6258e3d0f070f1b7bc817f194c4baa2795300))
+
+
+### Features
+
+* **typeorm:** support session time zones and database column paths ([feabb8d](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/feabb8de7a4def945e30ae0847f9a4ad408396d2))
+
 ## [2.2.2](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v2.2.1...v2.2.2) (2026-06-23)
 
 
@@ -62,7 +81,7 @@
 * **test:** change tests object structure ([471d2a4](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/471d2a4a637b19f22152383329165b7781d0e174))
 * **typeorm/oracle:** share query method for raw sql, use for oracle object bindings instead of array, use in cursor fetch method cursor name instead of index. ([8ecde11](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/8ecde114a8b01b017892c38c7fa3fad0526a398c))
 
-# [2.2.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v2.1.1...v2.2.0) (2026-06-15)
+## [2.2.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v2.1.1...v2.2.0) (2026-06-15)
 
 
 ### Features
@@ -76,7 +95,7 @@
 
 * **case-strategy:** include custom column names in ORM naming cache ([e304cdf](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/e304cdf4a09f8ac9f45ba11e96bb7f275ed8bfc4))
 
-# [2.1.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v2.0.3...v2.1.0) (2026-06-04)
+## [2.1.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v2.0.3...v2.1.0) (2026-06-04)
 
 
 ### Features
@@ -104,7 +123,7 @@
 
 * warn on missing slave fallback ([014296c](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/014296c2d5208594a07e2465c53ec327c30c677f))
 
-# [2.0.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v1.5.0...v2.0.0) (2026-05-21)
+## [2.0.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v1.5.0...v2.0.0) (2026-05-21)
 
 
 * feat!: add execution options and strict slave routing ([3fa5322](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/3fa53225b18ceb5d02513f2a7da1d40e5fa58211))
@@ -126,14 +145,14 @@ configured instead of silently falling back to master.
 - document scoped/global Nest registration behavior and multi-registration limits
 - expand integration coverage for procedure calls, replication routing, and SelectQueryBuilder slave reads
 
-# [1.5.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v1.4.0...v1.5.0) (2026-05-19)
+## [1.5.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v1.4.0...v1.5.0) (2026-05-19)
 
 
 ### Features
 
 * **typeorm:** unify case strategy and raw result mapping ([034a18e](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/034a18ea264df10f9cfe5d967b964c4a771410fc))
 
-# [1.4.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v1.3.1...v1.4.0) (2026-05-18)
+## [1.4.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v1.3.1...v1.4.0) (2026-05-18)
 
 
 ### Bug Fixes
@@ -154,7 +173,7 @@ configured instead of silently falling back to master.
 * release postgres query runners correctly ([12ebc61](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/12ebc61b8d59e6e6eea11727dd808d6b03b13d53))
 * restore database notification connections reliably ([84c196c](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/84c196cd845b7792019905e047d9ba77c3d9b03a))
 
-# [1.3.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v1.2.1...v1.3.0) (2026-05-12)
+## [1.3.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v1.2.1...v1.3.0) (2026-05-12)
 
 
 ### Features
@@ -169,14 +188,14 @@ configured instead of silently falling back to master.
 * delete npm tokens ([5d6d03e](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/5d6d03e46eab01ee0ad7925832c59c4ade8754ff))
 * delete unuses file from repo. ([b117b10](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/b117b103062e78436011124d3dd25f4ae60427c3))
 
-# [1.2.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v1.1.0...v1.2.0) (2026-04-30)
+## [1.2.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v1.1.0...v1.2.0) (2026-04-30)
 
 
 ### Features
 
 * **nest:** add injectable decorators for core methods ([357bd2c](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/357bd2c18bba7a330be368c3c18261d5bd7a6b18))
 
-# [1.1.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v1.0.0...v1.1.0) (2026-04-30)
+## [1.1.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v1.0.0...v1.1.0) (2026-04-30)
 
 
 ### Bug Fixes
@@ -190,7 +209,7 @@ configured instead of silently falling back to master.
 
 * added unit tests, migrate README. ([717f8b0](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/717f8b0da465f982e5ce2373ad27a31717791c16))
 
-# 1.0.0 (2026-04-29)
+## 1.0.0 (2026-04-29)
 
 ### Bug Fixes
 

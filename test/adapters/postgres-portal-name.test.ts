@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  PostgrePortalName,
-  PostgreUnnamedPortalError,
-} from '../../src/adapters/postgres/postgre-portal-name.js';
+  PostgresPortalName,
+  PostgresUnnamedPortalError,
+} from '../../src/adapters/postgres/postgres-portal-name.js';
 
-describe('PostgrePortalName', (): void => {
-  const portalNames = new PostgrePortalName();
+describe('PostgresPortalName', (): void => {
+  const portalNames = new PostgresPortalName();
 
   it.each([undefined, null, '', '   '])(
     'generates a safe name for an empty input: %j',
@@ -35,9 +35,11 @@ describe('PostgrePortalName', (): void => {
     try {
       portalNames.assertReturned(value, 'cursor');
     } catch (error: unknown) {
-      expect(error).toBeInstanceOf(PostgreUnnamedPortalError);
-      if (error instanceof PostgreUnnamedPortalError)
-        expect(error.portalName).toBe(value);
+      expect(error).toBeInstanceOf(PostgresUnnamedPortalError);
+      expect(error).toMatchObject({
+        name: 'PostgreUnnamedPortalError',
+        portalName: value,
+      });
     }
   });
 

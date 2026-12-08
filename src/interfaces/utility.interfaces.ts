@@ -1,5 +1,5 @@
-import type { IProcedureStructuredType } from './procedure.interfaces.js';
 import type { TProcedureBindings } from '../types/utility.types.js';
+import type { IProcedureStructuredType } from './procedure.interfaces.js';
 
 export interface ISqlError {
   error_code?: number | string;

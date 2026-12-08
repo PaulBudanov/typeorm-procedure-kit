@@ -2,15 +2,15 @@ import { EventEmitter } from 'events';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { PostgreNotify } from '../../src/adapters/postgres/postgre-notify.js';
-import { PostgreSqlCommand } from '../../src/adapters/postgres/postgre-sql.js';
+import { PostgresNotify } from '../../src/adapters/postgres/postgres-notify.js';
+import { PostgresSqlCommand } from '../../src/adapters/postgres/postgres-sql.js';
 import { createLogger } from '../support/helpers.js';
 
 class FakePgClient extends EventEmitter {
   public readonly query = vi.fn<(_sql: string) => Promise<unknown>>();
 }
 
-describe('PostgreNotify', (): void => {
+describe('PostgresNotify', (): void => {
   it('returns default and custom package notification SQL', (): void => {
     const connection = {
       createSingleConnection: vi.fn(),
@@ -19,13 +19,13 @@ describe('PostgreNotify', (): void => {
     };
 
     expect(
-      new PostgreNotify(
+      new PostgresNotify(
         connection as never,
         createLogger()
       ).getPackagesNotifySql()
-    ).toBe(PostgreSqlCommand.SQL_GET_NOTIFY_UPDATE_PACKAGE);
+    ).toBe(PostgresSqlCommand.SQL_GET_NOTIFY_UPDATE_PACKAGE);
     expect(
-      new PostgreNotify(
+      new PostgresNotify(
         connection as never,
         createLogger(),
         'custom_event'
@@ -43,7 +43,7 @@ describe('PostgreNotify', (): void => {
     'rejects invalid retry options before opening a connection',
     async (options) => {
       const createSingleConnection = vi.fn();
-      const notify = new PostgreNotify(
+      const notify = new PostgresNotify(
         { createSingleConnection } as never,
         createLogger()
       );
@@ -71,7 +71,7 @@ describe('PostgreNotify', (): void => {
         .fn<(_client: FakePgClient, _timeoutMs?: number) => Promise<boolean>>()
         .mockResolvedValue(true),
     };
-    const notify = new PostgreNotify(connection as never, createLogger());
+    const notify = new PostgresNotify(connection as never, createLogger());
 
     await expect(
       notify.listenNotify('LISTEN "db_object_event"', callback)
@@ -113,7 +113,12 @@ describe('PostgreNotify', (): void => {
       isSingleConnectionHealthy: vi.fn().mockResolvedValue(true),
     };
     const logger = createLogger();
-    const notify = new PostgreNotify(connection as never, logger, undefined, 2);
+    const notify = new PostgresNotify(
+      connection as never,
+      logger,
+      undefined,
+      2
+    );
     await notify.listenNotify('LISTEN bounded_channel', callback);
 
     client.emit('notification', {
@@ -157,7 +162,7 @@ describe('PostgreNotify', (): void => {
       registerConnectionErrorHandler: vi.fn(),
       isSingleConnectionHealthy: vi.fn().mockResolvedValue(true),
     };
-    const notify = new PostgreNotify(connection as never, createLogger());
+    const notify = new PostgresNotify(connection as never, createLogger());
     await notify.listenNotify('LISTEN drain_channel', callback);
 
     client.emit('notification', {
@@ -199,7 +204,7 @@ describe('PostgreNotify', (): void => {
         isSingleConnectionHealthy: vi.fn().mockResolvedValue(true),
       };
       const logger = createLogger();
-      const notify = new PostgreNotify(connection as never, logger);
+      const notify = new PostgresNotify(connection as never, logger);
       await notify.listenNotify(
         'LISTEN hung_channel',
         () => new Promise<void>(() => undefined)
@@ -242,7 +247,7 @@ describe('PostgreNotify', (): void => {
     };
     const logger = createLogger();
     const callback = vi.fn();
-    const notify = new PostgreNotify(connection as never, logger);
+    const notify = new PostgresNotify(connection as never, logger);
     await notify.listenNotify('LISTEN secure_channel', callback);
     const secretPayload = 'secret-token\nforged-log-line';
 
@@ -290,7 +295,7 @@ describe('PostgreNotify', (): void => {
       };
       const logger = createLogger();
       const callback = vi.fn();
-      const notify = new PostgreNotify(connection as never, logger);
+      const notify = new PostgresNotify(connection as never, logger);
       await notify.listenNotify('LISTEN job_events', callback);
 
       client.emit('notification', { channel: 'job_events', payload });
@@ -306,7 +311,7 @@ describe('PostgreNotify', (): void => {
     'rejects unpaired identifier quotes in %s',
     async (sql): Promise<void> => {
       const connection = { createSingleConnection: vi.fn() };
-      const notify = new PostgreNotify(connection as never, createLogger());
+      const notify = new PostgresNotify(connection as never, createLogger());
       await expect(notify.listenNotify(sql, vi.fn())).rejects.toThrow(
         'SQL command must contain LISTEN'
       );
@@ -326,7 +331,7 @@ describe('PostgreNotify', (): void => {
       registerConnectionErrorHandler: vi.fn(),
       isSingleConnectionHealthy: vi.fn().mockResolvedValue(true),
     };
-    const notify = new PostgreNotify(connection as never, createLogger());
+    const notify = new PostgresNotify(connection as never, createLogger());
     try {
       await expect(
         notify.listenNotify('LISTEN MixedCase', vi.fn())
@@ -356,7 +361,7 @@ describe('PostgreNotify', (): void => {
         .mockResolvedValue(undefined),
       registerConnectionErrorHandler: vi.fn(),
     };
-    const notify = new PostgreNotify(connection as never, createLogger());
+    const notify = new PostgresNotify(connection as never, createLogger());
 
     await expect(notify.listenNotify('SELECT 1', vi.fn())).rejects.toThrow(
       'SQL command must contain LISTEN'
@@ -376,7 +381,7 @@ describe('PostgreNotify', (): void => {
       registerConnectionErrorHandler: vi.fn(),
       isSingleConnectionHealthy: vi.fn().mockResolvedValue(true),
     };
-    const acceptedNotify = new PostgreNotify(
+    const acceptedNotify = new PostgresNotify(
       acceptedConnection as never,
       createLogger()
     );
@@ -392,7 +397,7 @@ describe('PostgreNotify', (): void => {
       registerConnectionErrorHandler: vi.fn(),
     };
     const rejectedChannel = 'secret_' + 'x'.repeat(57);
-    const rejectedNotify = new PostgreNotify(
+    const rejectedNotify = new PostgresNotify(
       rejectedConnection as never,
       createLogger(),
       rejectedChannel
@@ -422,7 +427,7 @@ describe('PostgreNotify', (): void => {
         .mockResolvedValue(undefined),
       registerConnectionErrorHandler: vi.fn(),
     };
-    const notify = new PostgreNotify(connection as never, createLogger());
+    const notify = new PostgresNotify(connection as never, createLogger());
 
     await expect(
       notify.listenNotify('LISTEN channel_name', vi.fn())
@@ -439,7 +444,7 @@ describe('PostgreNotify', (): void => {
       closeSingleConnection: vi.fn(),
       registerConnectionErrorHandler: vi.fn(),
     };
-    const notify = new PostgreNotify(connection as never, createLogger());
+    const notify = new PostgresNotify(connection as never, createLogger());
 
     await notify.destroy();
 
@@ -473,7 +478,7 @@ describe('PostgreNotify', (): void => {
         .mockResolvedValue(undefined),
       registerConnectionErrorHandler: vi.fn(),
     };
-    const notify = new PostgreNotify(connection as never, createLogger());
+    const notify = new PostgresNotify(connection as never, createLogger());
 
     const registration = notify.listenNotify('LISTEN channel_name', vi.fn());
     await listenStartedPromise;
@@ -512,7 +517,7 @@ describe('PostgreNotify', (): void => {
         registerConnectionErrorHandler: vi.fn(),
       };
       const logger = createLogger();
-      const notify = new PostgreNotify(connection as never, logger);
+      const notify = new PostgresNotify(connection as never, logger);
 
       const registration = notify.listenNotify('LISTEN late_channel', vi.fn());
       await Promise.resolve();
@@ -561,7 +566,7 @@ describe('PostgreNotify', (): void => {
         .fn<(_client: FakePgClient, _timeoutMs?: number) => Promise<boolean>>()
         .mockResolvedValue(true),
     };
-    const notify = new PostgreNotify(connection as never, createLogger());
+    const notify = new PostgresNotify(connection as never, createLogger());
 
     const firstRegistration = notify.listenNotify(
       'LISTEN channel_name',
@@ -601,7 +606,7 @@ describe('PostgreNotify', (): void => {
         .fn<(_client: FakePgClient, _timeoutMs?: number) => Promise<boolean>>()
         .mockResolvedValue(true),
     };
-    const notify = new PostgreNotify(connection as never, createLogger());
+    const notify = new PostgresNotify(connection as never, createLogger());
 
     await notify.listenNotify('LISTEN channel_name', vi.fn());
     await connectionLossCallback();
@@ -636,7 +641,7 @@ describe('PostgreNotify', (): void => {
       ),
       isSingleConnectionHealthy: vi.fn().mockResolvedValue(true),
     };
-    const notify = new PostgreNotify(connection as never, createLogger());
+    const notify = new PostgresNotify(connection as never, createLogger());
 
     await notify.listenNotify('LISTEN "MixedCase"', vi.fn());
     await connectionLossCallback();
@@ -684,7 +689,7 @@ describe('PostgreNotify', (): void => {
         .fn<(_client: FakePgClient, _timeoutMs?: number) => Promise<boolean>>()
         .mockResolvedValue(true),
     };
-    const notify = new PostgreNotify(connection as never, createLogger());
+    const notify = new PostgresNotify(connection as never, createLogger());
 
     await notify.listenNotify('LISTEN channel_name', vi.fn());
     void connectionLossCallback();
@@ -724,7 +729,7 @@ describe('PostgreNotify', (): void => {
         }
       ),
     };
-    const notify = new PostgreNotify(connection as never, createLogger());
+    const notify = new PostgresNotify(connection as never, createLogger());
 
     await notify.listenNotify('LISTEN channel_name', vi.fn());
     await notify.unlistenNotify('channel_name');
@@ -756,7 +761,7 @@ describe('PostgreNotify', (): void => {
       ),
       isSingleConnectionHealthy: vi.fn(),
     };
-    const notify = new PostgreNotify(connection as never, createLogger());
+    const notify = new PostgresNotify(connection as never, createLogger());
 
     await notify.listenNotify('LISTEN channel_name', vi.fn());
     await notify.unlistenNotify('channel_name');
@@ -784,7 +789,7 @@ describe('PostgreNotify', (): void => {
       'reads the package name from the "object" field of $payload',
       ({ payload, expected }): void => {
         const logger = createLogger();
-        const notify = new PostgreNotify({} as never, logger);
+        const notify = new PostgresNotify({} as never, logger);
 
         expect(notify.readPackageChangeNotification(payload)).toEqual(expected);
         expect(logger.warn).not.toHaveBeenCalled();
@@ -810,7 +815,7 @@ describe('PostgreNotify', (): void => {
       'warns once about and skips a PostgreSQL package notification with $shape',
       ({ payload }): void => {
         const logger = createLogger();
-        const notify = new PostgreNotify({} as never, logger);
+        const notify = new PostgresNotify({} as never, logger);
 
         expect(notify.readPackageChangeNotification(payload)).toEqual([]);
         expect(logger.warn).toHaveBeenCalledOnce();
@@ -821,7 +826,7 @@ describe('PostgreNotify', (): void => {
     );
 
     it('reports change notifications as supported', (): void => {
-      const notify = new PostgreNotify({} as never, createLogger());
+      const notify = new PostgresNotify({} as never, createLogger());
 
       expect(notify.isChangeNotificationSupported()).toBe(true);
     });

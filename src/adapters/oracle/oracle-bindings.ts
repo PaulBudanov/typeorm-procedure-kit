@@ -33,6 +33,7 @@ export class OracleRecordOutBinding implements IProcedureOutBinding {
 export class OracleProcedureBindings {
   private static readonly CURSOR_TYPE = 'REF CURSOR';
   private static readonly DEFAULT_PLSQL_OUT_MAX_SIZE = 32_767;
+  private static readonly THIN_NCHAR_OUT_MAX_SIZE = 8_191;
   private static readonly MINIMUM_OUT_MAX_SIZE = 201;
   private static readonly BINDING_DIRECTIONS = {
     IN: oracledb.BIND_IN,
@@ -118,6 +119,7 @@ export class OracleProcedureBindings {
     oracledb.DB_TYPE_RAW,
   ]);
 
+  /** Builds named input and output binds from the procedure's catalog metadata. */
   public build(
     packageName: Lowercase<string>,
     processName: Lowercase<string>,
@@ -332,7 +334,7 @@ export class OracleProcedureBindings {
             }),
         ...(argument.mode !== 'IN' &&
         OracleProcedureBindings.VARIABLE_SIZE_BIND_TYPES.has(type)
-          ? { maxSize: this.getVariableOutMaxSize(argument.size) }
+          ? { maxSize: this.getVariableOutMaxSize(type, argument.size) }
           : {}),
       };
       bindings[argument.argumentName] = binding;
@@ -462,12 +464,28 @@ export class OracleProcedureBindings {
     return value;
   }
 
-  private getVariableOutMaxSize(metadataSize?: number): number {
-    const requestedSize =
-      metadataSize ?? OracleProcedureBindings.DEFAULT_PLSQL_OUT_MAX_SIZE;
+  /**
+   * Clamps a scalar OUT or IN/OUT bind buffer to its driver and metadata limits.
+   * Thin advertises four bytes per maxSize unit for NCHAR. Its fixed-width
+   * buffer must stay within the 32,767-byte PL/SQL limit and be even for UTF-16.
+   * @param type - native driver bind type.
+   * @param metadataSize - size reported by the procedure catalog, if present.
+   * @returns the maxSize to pass to the driver.
+   */
+  private getVariableOutMaxSize(
+    type: oracledb.DbType,
+    metadataSize?: number
+  ): number {
+    const limit =
+      type === oracledb.DB_TYPE_NCHAR && oracledb.thin
+        ? OracleProcedureBindings.THIN_NCHAR_OUT_MAX_SIZE
+        : OracleProcedureBindings.DEFAULT_PLSQL_OUT_MAX_SIZE;
     return Math.min(
-      OracleProcedureBindings.DEFAULT_PLSQL_OUT_MAX_SIZE,
-      Math.max(OracleProcedureBindings.MINIMUM_OUT_MAX_SIZE, requestedSize)
+      limit,
+      Math.max(
+        OracleProcedureBindings.MINIMUM_OUT_MAX_SIZE,
+        metadataSize ?? limit
+      )
     );
   }
 

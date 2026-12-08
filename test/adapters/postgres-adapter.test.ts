@@ -1,7 +1,7 @@
 import { types as pgTypes } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
-import { PostgreAdapter } from '../../src/adapters/postgres/postgre-adapter.js';
+import { PostgresAdapter } from '../../src/adapters/postgres/postgres-adapter.js';
 import { CaseStrategyFactory } from '../../src/case-strategy/case-strategy-factory.js';
 import { PostgresQueryRunner } from '../../src/typeorm/driver/postgres/PostgresQueryRunner.js';
 import { ServerError } from '../../src/utils/server-error.js';
@@ -37,10 +37,10 @@ const profileStructuredType = {
   ],
 } satisfies IProcedureStructuredType;
 
-function createPostgreAdapter(
+function createPostgresAdapter(
   transformColumnName: (value: string) => string = (value) => value
-): PostgreAdapter {
-  return new PostgreAdapter(
+): PostgresAdapter {
+  return new PostgresAdapter(
     { options: { replication: { master: {} } } } as never,
     createLogger(),
     {
@@ -52,9 +52,9 @@ function createPostgreAdapter(
   );
 }
 
-describe('PostgreAdapter', (): void => {
+describe('PostgresAdapter', (): void => {
   it('generates safe package info SQL', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     const sql = adapter.generatePackageInfoSql('Public');
 
@@ -73,7 +73,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('generates package info SQL from a custom template', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     expect(
       adapter.generatePackageInfoSql(
@@ -89,7 +89,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('prepares named composite and table-row metadata for the shared decoder', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const fields = profileStructuredType.fields;
 
     expect(
@@ -158,7 +158,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('rejects dynamic RECORD metadata', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     expect(() =>
       adapter.prepareProcedureMetadataRows([
@@ -178,7 +178,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('sorts procedure arguments and skips unrelated packages', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     expect(
       adapter.sortArgumentsAlgorithm(
@@ -223,7 +223,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('strictly filters procedure metadata by the configured allowlist', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     const procedures = adapter.sortArgumentsAlgorithm(
       [
@@ -307,7 +307,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('creates procedure bindings from object payloads and refcursors', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     const result = adapter.makeBindings(
       'pkg',
@@ -362,7 +362,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('builds parameterized named-composite bindings for IN, INOUT, and OUT', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const createdAt = new Date('2026-01-02T03:04:05.678Z');
 
     const result = adapter.makeBindings(
@@ -438,7 +438,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('normalizes composite nulls and rejects unknown or conflicting fields', (): void => {
-    const adapter = createPostgreAdapter((value) =>
+    const adapter = createPostgresAdapter((value) =>
       value.replace(/_([a-z])/g, (_match, letter: string) =>
         letter.toUpperCase()
       )
@@ -480,7 +480,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('passes scalar arrays natively and rejects unsupported composite shapes', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const scalarArrayProcedures = {
       run: [
         {
@@ -549,7 +549,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('rejects unsafe metadata-derived composite identifiers', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const procedures = {
       run: [
         {
@@ -573,7 +573,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('generates missing IN/OUT cursor names, preserves explicit names, and rejects unnamed portals', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const procedures = {
       run: [
         {
@@ -650,7 +650,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('creates procedure bindings from array payloads and rejects scalar payloads', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const procedures = {
       run: [
         {
@@ -674,7 +674,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('supports an explicitly named pure OUT portal and preserves metadata order', async (): Promise<void> => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const query = vi
       .fn()
       .mockResolvedValueOnce([{ out_status: 2, out_cursor: 'out_cursor' }])
@@ -720,7 +720,7 @@ describe('PostgreAdapter', (): void => {
       const { strategy } = CaseStrategyFactory.caseStrategyFactory(keyCase);
       const transform = (value: string): string =>
         strategy.transformColumnName(value);
-      const adapter = createPostgreAdapter(transform);
+      const adapter = createPostgresAdapter(transform);
       adapter.setSerializer({
         serializerType: 'TIMESTAMP_TZ',
         strategy: ({ value, context }) =>
@@ -829,7 +829,7 @@ describe('PostgreAdapter', (): void => {
     'distinguishes a missing composite conversion column from SQL null with %s',
     async (keyCase): Promise<void> => {
       const { strategy } = CaseStrategyFactory.caseStrategyFactory(keyCase);
-      const adapter = createPostgreAdapter((value) =>
+      const adapter = createPostgresAdapter((value) =>
         strategy.transformColumnName(value)
       );
       const alias = strategy.transformColumnName('tpk_composite_0');
@@ -876,7 +876,7 @@ describe('PostgreAdapter', (): void => {
   );
 
   it('preserves composite nulls and applies output resource limits', async (): Promise<void> => {
-    const nullAdapter = createPostgreAdapter();
+    const nullAdapter = createPostgresAdapter();
     const nullQuery = vi
       .fn()
       .mockResolvedValueOnce([{ out_profile: null }])
@@ -911,7 +911,7 @@ describe('PostgreAdapter', (): void => {
       [null]
     );
 
-    const limitedAdapter = new PostgreAdapter(
+    const limitedAdapter = new PostgresAdapter(
       { options: { replication: { master: {} } } } as never,
       createLogger(),
       {
@@ -960,7 +960,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('rejects unexpected and case-colliding composite output fields', async (): Promise<void> => {
-    const adapter = createPostgreAdapter((value) =>
+    const adapter = createPostgresAdapter((value) =>
       value.replace(/_([a-z])/g, (_match, letter: string) =>
         letter.toUpperCase()
       )
@@ -1088,7 +1088,7 @@ describe('PostgreAdapter', (): void => {
       ): Array<unknown> => transformRows(rows, fields),
     };
     Object.assign(dataSource, { driver });
-    const adapter = new PostgreAdapter(dataSource as never, createLogger(), {
+    const adapter = new PostgresAdapter(dataSource as never, createLogger(), {
       isNeedRegisterDefaultSerializers: false,
       caseStrategy: {
         transformColumnName: (value: string): string => value.toLowerCase(),
@@ -1135,7 +1135,7 @@ describe('PostgreAdapter', (): void => {
 
   it('quotes returned portal names, closes after fetch failures, and rejects unnamed portals', async (): Promise<void> => {
     const logger = createLogger();
-    const adapter = new PostgreAdapter(
+    const adapter = new PostgresAdapter(
       { options: { replication: { master: {} } } } as never,
       logger,
       {
@@ -1227,7 +1227,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('rejects duplicate outputs and closes every safe portal on failures', async (): Promise<void> => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
     const duplicateQuery = vi
       .fn()
       .mockResolvedValueOnce([
@@ -1303,7 +1303,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('fetches refcursors in bounded batches and closes after a cumulative row limit error', async (): Promise<void> => {
-    const adapter = new PostgreAdapter(
+    const adapter = new PostgresAdapter(
       { options: { replication: { master: {} } } } as never,
       createLogger(),
       {
@@ -1358,7 +1358,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('counts scalar and cursor bytes cumulatively and closes after a byte limit error', async (): Promise<void> => {
-    const adapter = new PostgreAdapter(
+    const adapter = new PostgresAdapter(
       { options: { replication: { master: {} } } } as never,
       createLogger(),
       {
@@ -1412,7 +1412,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('creates SQL bindings for uppercase named parameters', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     expect(
       adapter.makeSqlBindings('select * from users where id = :ID and x = :X', {
@@ -1427,7 +1427,7 @@ describe('PostgreAdapter', (): void => {
   });
 
   it('does not bind placeholders inside casts, literals, or comments', (): void => {
-    const adapter = createPostgreAdapter();
+    const adapter = createPostgresAdapter();
 
     expect(
       adapter.makeSqlBindings(

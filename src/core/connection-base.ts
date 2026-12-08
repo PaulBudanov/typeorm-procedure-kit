@@ -1,5 +1,7 @@
 import { ServerError } from '../utils/server-error.js';
 
+import { reportOperationError } from './report-operation-error.js';
+
 import type { DataSource } from '../typeorm/data-source/DataSource.js';
 import type { EntityManager } from '../typeorm/entity-manager/EntityManager.js';
 import type { QueryRunner } from '../typeorm/query-runner/QueryRunner.js';
@@ -20,7 +22,7 @@ export class ConnectionBase {
    * a warning is logged and the driver fallback uses the master connection.
    * @param {string} [mode] - The mode of the connection. 'master' or 'slave'. Defaults to 'master'.
    * @returns {Promise<EntityManager>} - A promise that resolves with the EntityManager.
-   * @throws {Error} - If the connection to the database is not established or the connection is not initialized.
+   * @throws {Error} - If acquisition fails, also preserving any reporting or cleanup failure.
    */
   public async getEntityManager(
     mode: TConnectionMode = 'master'
@@ -37,39 +39,42 @@ export class ConnectionBase {
         return entityManager;
       }
       throw new ServerError('Connection to Database not established');
-    } catch (e: unknown) {
-      this.logger.error(
-        'Error getting connection from pool',
-        (e as Error).stack
-      );
-      let cleanupError: unknown;
-      let hasCleanupFailed = false;
+    } catch (error: unknown) {
+      const acquisitionError = reportOperationError(error, () => {
+        this.logger.error(
+          'Error getting connection from pool',
+          error instanceof Error ? error.stack : undefined
+        );
+      });
+      let cleanupFailure: { error: unknown } | undefined;
       if (queryRunner && !queryRunner.isReleased) {
         try {
           await queryRunner.release(
-            e instanceof Error ? e : new Error(String(e))
+            error instanceof Error ? error : new Error(String(error))
           );
-        } catch (releaseError: unknown) {
-          this.logger.error(
-            `Connection cleanup after acquisition failure also failed: ${
-              releaseError instanceof Error
-                ? releaseError.message
-                : String(releaseError)
-            }`,
-            releaseError instanceof Error ? releaseError.stack : undefined
-          );
-          cleanupError = releaseError;
-          hasCleanupFailed = true;
+        } catch (cleanupError: unknown) {
+          cleanupFailure = {
+            error: reportOperationError(cleanupError, () => {
+              this.logger.error(
+                `Connection cleanup after acquisition failure also failed: ${
+                  cleanupError instanceof Error
+                    ? cleanupError.message
+                    : String(cleanupError)
+                }`,
+                cleanupError instanceof Error ? cleanupError.stack : undefined
+              );
+            }),
+          };
         }
       }
-      if (hasCleanupFailed) {
+      if (cleanupFailure) {
         throw new AggregateError(
-          [e, cleanupError],
+          [acquisitionError, cleanupFailure.error],
           'Connection acquisition and cleanup both failed',
-          { cause: e }
+          { cause: error }
         );
       }
-      throw e;
+      throw acquisitionError;
     }
   }
 
@@ -100,19 +105,20 @@ export class ConnectionBase {
    * If the connection is not initialized, throws an error.
    * @param {EntityManager} connection - The connection to release.
    * @returns {Promise<void>} - A promise that resolves when the connection is released.
-   * @throws {Error} - If the connection to the database is not established or the connection is not initialized.
+   * @throws {Error} - If the release fails, also preserving any reporting failure.
    */
   public async releaseEntityManager(connection: EntityManager): Promise<void> {
     try {
       await connection.release();
     } catch (error: unknown) {
-      this.logger.error(
-        `Connection release error, err: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-        error instanceof Error ? error.stack : undefined
-      );
-      throw error;
+      throw reportOperationError(error, () => {
+        this.logger.error(
+          `Connection release error, err: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+          error instanceof Error ? error.stack : undefined
+        );
+      });
     }
   }
 }

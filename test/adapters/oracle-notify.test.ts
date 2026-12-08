@@ -5,13 +5,15 @@ import { promisify } from 'node:util';
 import oracledb from 'oracledb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { OracleConnection } from '../../src/adapters/oracle/oracle-connection.js';
 import { OracleNotify } from '../../src/adapters/oracle/oracle-notify.js';
+import { DataSource } from '../../src/typeorm/data-source/DataSource.js';
 import { ServerError } from '../../src/utils/server-error.js';
 import { createLogger } from '../support/helpers.js';
 
 import type {
   IOracleNotifyMsg,
-  TOracleNormilizeOptionsNotify,
+  TOracleNormalizeOptionsNotify,
 } from '../../src/types/notification.types.js';
 import type { MockInstance } from 'vitest';
 
@@ -26,7 +28,7 @@ type TRestoreSubscriptionCallback = (
   sqlCommand: string,
   channelName: string,
   notifyCallback: (args: unknown) => void | Promise<void>,
-  options: TOracleNormilizeOptionsNotify
+  options: TOracleNormalizeOptionsNotify
 ) => Promise<void>;
 
 function invokeSubscriptionChange(
@@ -44,7 +46,7 @@ function invokeSubscriptionChange(
       connection: oracledb.Connection,
       channelName: string,
       options: Omit<oracledb.SubscribeOptions, 'callback'>,
-      restoreOptions: TOracleNormilizeOptionsNotify,
+      restoreOptions: TOracleNormalizeOptionsNotify,
       message: IOracleNotifyMsg
     ) => Promise<void>;
   };
@@ -247,7 +249,7 @@ describe('OracleNotify', (): void => {
     },
   ] satisfies Array<{
     name: string;
-    options: TOracleNormilizeOptionsNotify;
+    options: TOracleNormalizeOptionsNotify;
     expected: IRestoreNotificationSchedule;
   }>)(
     'keeps Oracle restore retry $name',
@@ -1562,10 +1564,10 @@ describe('OracleNotify', (): void => {
       registered: false,
     } as oracledb.SubscriptionMessage);
 
-    expect(secondConnection.subscribe).toHaveBeenCalledWith(
-      channelName,
-      expect.anything()
-    );
+    expect(secondConnection.subscribe).toHaveBeenCalledOnce();
+    const restoredName = secondConnection.subscribe.mock.calls[0]?.[0];
+    expect(restoredName).toEqual(expect.any(String));
+    expect(restoredName).not.toBe(channelName);
     expect(Array.from(notify.getNotificationPool().entries())).toEqual([
       [channelName, secondConnection],
     ]);
@@ -1575,11 +1577,119 @@ describe('OracleNotify', (): void => {
 
     await notify.unlistenNotify(channelName);
 
-    expect(secondConnection.unsubscribe).toHaveBeenCalledWith(channelName);
+    expect(secondConnection.unsubscribe).toHaveBeenCalledExactlyOnceWith(
+      restoredName
+    );
     expect(oracleConnection.closeSingleConnection).toHaveBeenCalledWith(
       secondConnection
     );
     expect(notify.getNotificationPool().size).toBe(0);
+  });
+
+  it('uses a fresh Oracle registration when the original session is dead', async (): Promise<void> => {
+    // The node-oracledb runtime exports Connection, while its typings expose only the interface.
+    const { Connection } = oracledb as typeof oracledb & {
+      Connection: new () => oracledb.Connection;
+    };
+    const first = Object.assign(new Connection(), {
+      subscribe: vi
+        .fn<
+          (name: string, options: oracledb.SubscribeOptions) => Promise<void>
+        >()
+        .mockResolvedValue(undefined),
+      unsubscribe: vi.fn().mockResolvedValue(undefined),
+    });
+    const replacement = Object.assign(new Connection(), {
+      subscribe: vi
+        .fn<
+          (name: string, options: oracledb.SubscribeOptions) => Promise<void>
+        >()
+        .mockResolvedValue(undefined),
+      unsubscribe: vi
+        .fn()
+        .mockRejectedValueOnce(
+          Object.assign(new Error('ORA-24950: registration not found'), {
+            code: 'ORA-24950',
+            errorNum: 24950,
+          })
+        )
+        .mockResolvedValue(undefined),
+      execute: vi.fn().mockResolvedValue({ rows: [{ ID: 7 }] }),
+    });
+    const logger = createLogger();
+    const oracleConnection = new OracleConnection(
+      new DataSource({ type: 'oracle' }),
+      logger
+    );
+    vi.spyOn(oracleConnection, 'createSingleConnection')
+      .mockResolvedValueOnce(first)
+      .mockResolvedValueOnce(replacement);
+    vi.spyOn(oracleConnection, 'isSingleConnectionHealthy').mockImplementation(
+      (connection) => Promise.resolve(connection === replacement)
+    );
+    const close = vi
+      .spyOn(oracleConnection, 'closeSingleConnection')
+      .mockResolvedValue(undefined);
+    const notify = new OracleNotify(oracleConnection, logger);
+    const callback = vi.fn();
+
+    vi.useFakeTimers();
+    try {
+      const channelName = await notify.listenNotify(
+        'SELECT ID FROM APP.TABLE_A',
+        callback
+      );
+      await vi.advanceTimersToNextTimerAsync();
+
+      expect(close).toHaveBeenCalledExactlyOnceWith(first);
+      expect(first.unsubscribe).not.toHaveBeenCalled();
+      expect(replacement.unsubscribe).toHaveBeenCalledExactlyOnceWith(
+        channelName
+      );
+      expect(replacement.unsubscribe).toHaveBeenCalledBefore(
+        replacement.subscribe
+      );
+      expect(replacement.subscribe).toHaveBeenCalledOnce();
+      const previous = first.subscribe.mock.calls[0];
+      const restored = replacement.subscribe.mock.calls[0];
+      if (!previous || !restored)
+        throw new Error('Both Oracle registrations must be observed');
+      const [restoredName, restoredOptions] = restored;
+      expect(restoredName).not.toBe(channelName);
+      expect(Array.from(notify.getNotificationPool().entries())).toEqual([
+        [channelName, replacement],
+      ]);
+
+      const change: IOracleNotifyMsg = {
+        type: oracledb.SUBSCR_EVENT_TYPE_OBJ_CHANGE,
+        registered: true,
+        regId: 7n,
+        txId: Buffer.alloc(0),
+        tables: [
+          {
+            name: 'APP.TABLE_A',
+            operation: oracledb.CQN_OPCODE_INSERT,
+            rows: [{ rowid: 'AAA', operation: oracledb.CQN_OPCODE_INSERT }],
+          },
+        ],
+      };
+      // The driver types the callback as void, but the kit returns its queue promise.
+      await Promise.resolve(previous[1].callback(change));
+      expect(callback).not.toHaveBeenCalled();
+      await Promise.resolve(restoredOptions.callback(change));
+      expect(callback).toHaveBeenCalledExactlyOnceWith([{ ID: 7 }]);
+
+      await notify.unlistenNotify(channelName);
+      expect(replacement.unsubscribe.mock.calls).toEqual([
+        [channelName],
+        [restoredName],
+      ]);
+      expect(close.mock.calls).toEqual([[first], [replacement]]);
+      expect(notify.getNotificationPool().size).toBe(0);
+    } finally {
+      await notify.destroy();
+      vi.useRealTimers();
+    }
   });
 
   it('honours an unlisten issued while a restore that could not close the lost subscription resubscribes', async (): Promise<void> => {

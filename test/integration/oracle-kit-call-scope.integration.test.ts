@@ -37,9 +37,8 @@ type TRawQueryRunner = (
  * The two ways a consumer runs raw SQL on the kit's pool outside a kit call. Neither goes through
  * `ExecuteBase`, so neither carries the kit-call mark.
  *
- * Every case builds a kit of its own, so each SQL text runs once per pool: in Thin mode a
- * statement cached on a connection is not described again, and its second execution would hand
- * the fetch type handler the names the first execution already renamed.
+ * Each case builds a kit of its own. Replay cases limit the pool to one connection to exercise
+ * Thin statement caching with metadata already seen by the fetch type handler.
  */
 const rawQueryRunners: Array<[label: string, runQuery: TRawQueryRunner]> = [
   [
@@ -59,6 +58,16 @@ const rawQueryRunners: Array<[label: string, runQuery: TRawQueryRunner]> = [
     },
   ],
 ];
+
+/** Reads the physical Oracle session identifier through the kit's pool. */
+async function readSessionId(kit: TypeOrmProcedureKit): Promise<string> {
+  const rows = await kit.dataSource.query<Array<{ sid: string }>>(
+    "SELECT SYS_CONTEXT('USERENV', 'SID') AS sid FROM dual"
+  );
+  const sid = rows[0]?.sid;
+  if (!sid) throw new Error('Oracle did not return a session identifier');
+  return sid;
+}
 
 /**
  * Drops the fixture package; a missing package (ORA-04043) is not an error.
@@ -249,6 +258,80 @@ describe.skipIf(!settings)(
           }
         );
         expect(collisionWarnings(logger)).toEqual([CASE_STRATEGY_COLLISION]);
+      },
+      TEST_TIMEOUT_MS
+    );
+
+    it.each([
+      {
+        outKeyTransformCase: 'lowerCase',
+        sql: DUPLICATE_NAME_SQL,
+        collision: DUPLICATE_NAME_COLLISION,
+        expectedRows: [{ id: 1, id_1: 2 }],
+      },
+      {
+        outKeyTransformCase: 'camelCase',
+        sql: CASE_STRATEGY_SQL,
+        collision: CASE_STRATEGY_COLLISION,
+        expectedRows: [{ col2_1: 1, col2: 2 }],
+      },
+    ] as const)(
+      'rejects cached collisions inside the kit and preserves $outKeyTransformCase keys outside it',
+      async ({
+        outKeyTransformCase,
+        sql,
+        collision,
+        expectedRows,
+      }): Promise<void> => {
+        const logger = createLogger();
+
+        await withKit(
+          withCaseLogger(logger),
+          { poolSize: 1, outKeyTransformCase },
+          async (kit): Promise<void> => {
+            const sid = await readSessionId(kit);
+            await expect(kit.dataSource.query(sql)).resolves.toEqual(
+              expectedRows
+            );
+            expect(collisionWarnings(logger)).toEqual([collision]);
+
+            await expectKitCallRejected(kit.callSqlTransaction(sql), collision);
+            await expect(kit.dataSource.query(sql)).resolves.toEqual(
+              expectedRows
+            );
+            expect(collisionWarnings(logger)).toEqual([collision, collision]);
+            await expect(readSessionId(kit)).resolves.toBe(sid);
+          }
+        );
+      },
+      TEST_TIMEOUT_MS
+    );
+
+    it(
+      'keeps camel-case keys stable across cached queries without collisions',
+      async (): Promise<void> => {
+        const logger = createLogger();
+        const sql = 'SELECT 1 AS A_B_C, 2 AS POINT_X_Y FROM dual';
+        const expectedRows = [{ aBC: 1, pointXY: 2 }];
+
+        await withKit(
+          withCaseLogger(logger),
+          { poolSize: 1, outKeyTransformCase: 'camelCase' },
+          async (kit): Promise<void> => {
+            const sid = await readSessionId(kit);
+            await expect(kit.dataSource.query(sql)).resolves.toEqual(
+              expectedRows
+            );
+            await expect(kit.callSqlTransaction(sql)).resolves.toEqual(
+              expectedRows
+            );
+            await expect(kit.dataSource.query(sql)).resolves.toEqual(
+              expectedRows
+            );
+            expect(collisionWarnings(logger)).toEqual([]);
+            await expect(readSessionId(kit)).resolves.toBe(sid);
+          }
+        );
       },
       TEST_TIMEOUT_MS
     );

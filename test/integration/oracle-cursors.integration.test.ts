@@ -241,13 +241,14 @@ async function createCursorPackage(
           BEGIN
             OPEN OUT_NOTES FOR
               SELECT
-                1 AS ORDER_ID,
-                TO_CLOB(RPAD('x', 4000, 'x')) || TO_CLOB(RPAD('y', 4000, 'y'))
-                  AS NOTE_TEXT
-              FROM dual
-              UNION ALL
-              SELECT 2 AS ORDER_ID, CAST(NULL AS CLOB) AS NOTE_TEXT FROM dual
-              ORDER BY ORDER_ID;
+                orders.ORDER_ID,
+                (
+                  SELECT TO_CLOB(RPAD('x', 4000, 'x')) || TO_CLOB(RPAD('y', 4000, 'y'))
+                  FROM dual
+                  WHERE orders.ORDER_ID = 1
+                ) AS NOTE_TEXT
+              FROM (SELECT LEVEL AS ORDER_ID FROM dual CONNECT BY LEVEL <= 2) orders
+              ORDER BY orders.ORDER_ID;
           END CLOB_ROWS;
         END ${cursorPackageName};
       `

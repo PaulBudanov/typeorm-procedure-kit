@@ -1,7 +1,7 @@
 import pg from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
-import { PostgreUnnamedPortalError } from '../../src/adapters/postgres/postgre-portal-name.js';
+import { PostgresUnnamedPortalError } from '../../src/adapters/postgres/postgres-portal-name.js';
 import { TypeOrmProcedureKit } from '../../src/index.js';
 
 import {
@@ -426,7 +426,7 @@ describe.skipIf(!settings)('PostgreSQL integration', (): void => {
       await kit.initDatabase();
       await expect(
         kit.call(`${procedureSchema}.unnamed_out_cursor`)
-      ).rejects.toThrow(PostgreUnnamedPortalError);
+      ).rejects.toThrow(PostgresUnnamedPortalError);
     } finally {
       await kit.destroy();
       await dropPostgresProcedureFixture(settings!);

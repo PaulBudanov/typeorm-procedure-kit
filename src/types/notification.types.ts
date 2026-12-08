@@ -1,6 +1,6 @@
 import type {
   INotifyPackageCallbackOracle,
-  INotifyPackageCallbackPostgre,
+  INotifyPackageCallbackPostgres,
   IOracleOptionsNotify,
 } from '../interfaces/notification.interfaces.js';
 
@@ -8,13 +8,13 @@ export type {
   ICreateNotify,
   INotifyHealthCheckOptions,
   INotifyPackageCallbackOracle,
-  INotifyPackageCallbackPostgre,
+  INotifyPackageCallbackPostgres,
   INotifyRestoreOptions,
   INotifyRetryOptions,
   IOracleNotifyMsg,
   IOracleNotifyRestoreSettings,
   IOracleOptionsNotify,
-  IPostgreNotifyRestoreSettings,
+  IPostgresNotifyRestoreSettings,
   IRestoreState,
 } from '../interfaces/notification.interfaces.js';
 
@@ -22,7 +22,7 @@ export type TNotifyCallbackGeneric<T> = T extends string | object
   ? T
   : Array<T>;
 
-export type TOracleNormilizeOptionsNotify = Omit<
+export type TOracleNormalizeOptionsNotify = Omit<
   IOracleOptionsNotify,
   'operations'
 > & {
@@ -31,4 +31,4 @@ export type TOracleNormilizeOptionsNotify = Omit<
 
 export type TNotifyPackageCallback =
   | Array<INotifyPackageCallbackOracle>
-  | INotifyPackageCallbackPostgre;
+  | INotifyPackageCallbackPostgres;

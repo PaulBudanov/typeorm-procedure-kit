@@ -1,7 +1,7 @@
 import { types as pgTypes } from 'pg';
 import { describe, expect, it } from 'vitest';
 
-import { PostgreAdapter } from '../../src/adapters/postgres/postgre-adapter.js';
+import { PostgresAdapter } from '../../src/adapters/postgres/postgres-adapter.js';
 import { ServerError } from '../../src/utils/server-error.js';
 import { createLogger } from '../support/helpers.js';
 
@@ -14,7 +14,7 @@ import type { IBindingsObjectReturn } from '../../src/types/utility.types.js';
 
 /**
  * How a named payload is resolved to one procedure argument, driven through
- * `PostgreAdapter.makeBindings` with real procedure metadata. The same cases,
+ * `PostgresAdapter.makeBindings` with real procedure metadata. The same cases,
  * under the same names, run against Oracle in `oracle-payload-reader.test.ts`,
  * so the two vendors can be compared case by case.
  */
@@ -106,8 +106,8 @@ const OTHER_PROFILE = { first_name: 'Grace', score: 85 };
 /** `PROFILE` as the JSON document handed to `jsonb_populate_record`. */
 const BOUND_PROFILE = { first_name: 'Ada', score: 36 };
 
-function createPostgreAdapter(): PostgreAdapter {
-  return new PostgreAdapter(
+function createPostgresAdapter(): PostgresAdapter {
+  return new PostgresAdapter(
     { options: { replication: { master: {} } } } as never,
     createLogger(),
     {
@@ -121,7 +121,7 @@ function bind(
   processName: keyof typeof procedures,
   payload: TProcedurePayload | null | undefined
 ): IBindingsObjectReturn {
-  return createPostgreAdapter().makeBindings(
+  return createPostgresAdapter().makeBindings(
     'pkg',
     processName,
     procedures,

@@ -3,13 +3,13 @@ import { ServerError } from '../../utils/server-error.js';
 import { SqlIdentifier } from '../../utils/sql-identifier.js';
 import { DatabaseAdapter } from '../abstract/database-adapter.js';
 
-import { PostgreProcedureBindings } from './postgre-bindings.js';
-import { PostgreConnection } from './postgre-connection.js';
-import { PostgreNotify } from './postgre-notify.js';
-import { PostgrePortalName } from './postgre-portal-name.js';
-import { PostgreProcedureResultMaterializer } from './postgre-result-materializer.js';
-import { PostgreSerializer } from './postgre-serializer.js';
-import { PostgreSqlCommand } from './postgre-sql.js';
+import { PostgresProcedureBindings } from './postgres-bindings.js';
+import { PostgresConnection } from './postgres-connection.js';
+import { PostgresNotify } from './postgres-notify.js';
+import { PostgresPortalName } from './postgres-portal-name.js';
+import { PostgresProcedureResultMaterializer } from './postgres-result-materializer.js';
+import { PostgresSerializer } from './postgres-serializer.js';
+import { PostgresSqlCommand } from './postgres-sql.js';
 
 import type { IProcedureMetadataOptions } from '../../interfaces/procedure-metadata-normalizer.interfaces.js';
 import type { DataSource } from '../../typeorm/data-source/DataSource.js';
@@ -30,9 +30,9 @@ import type {
 } from '../../types/utility.types.js';
 import type { Client } from 'pg';
 
-export class PostgreAdapter extends DatabaseAdapter<
-  PostgreSerializer,
-  PostgreNotify,
+export class PostgresAdapter extends DatabaseAdapter<
+  PostgresSerializer,
+  PostgresNotify,
   INotifyRetryOptions,
   Client
 > {
@@ -42,8 +42,8 @@ export class PostgreAdapter extends DatabaseAdapter<
       noArgumentSentinel: NO_ARGUMENT_SENTINEL,
       getOverloadIdentity: ({ specificName }) => specificName,
     };
-  private readonly procedureBindings: PostgreProcedureBindings;
-  private readonly resultMaterializer: PostgreProcedureResultMaterializer;
+  private readonly procedureBindings: PostgresProcedureBindings;
+  private readonly resultMaterializer: PostgresProcedureResultMaterializer;
 
   public override registerFetchHandlerHook(): void {
     super.registerFetchHandlerHook();
@@ -74,25 +74,25 @@ export class PostgreAdapter extends DatabaseAdapter<
     protected readonly handlerOptions: IRegisteredFetchHandlerOptions,
     protected readonly listenEventName?: string
   ) {
-    const postgreConnection = new PostgreConnection(appDataSource, logger);
-    const postgreSerializer = new PostgreSerializer(logger, handlerOptions);
-    const postgreNotify = new PostgreNotify(
-      postgreConnection,
+    const postgresConnection = new PostgresConnection(appDataSource, logger);
+    const postgresSerializer = new PostgresSerializer(logger, handlerOptions);
+    const postgresNotify = new PostgresNotify(
+      postgresConnection,
       logger,
       listenEventName,
       handlerOptions.resourceLimits?.maxNotificationQueue
     );
-    super(logger, postgreSerializer, postgreNotify);
-    const portalNames = new PostgrePortalName();
-    this.procedureBindings = new PostgreProcedureBindings(
+    super(logger, postgresSerializer, postgresNotify);
+    const portalNames = new PostgresPortalName();
+    this.procedureBindings = new PostgresProcedureBindings(
       portalNames,
       handlerOptions.caseStrategy
     );
-    this.resultMaterializer = new PostgreProcedureResultMaterializer(
+    this.resultMaterializer = new PostgresProcedureResultMaterializer(
       logger,
       handlerOptions,
       portalNames,
-      postgreSerializer
+      postgresSerializer
     );
   }
 
@@ -113,7 +113,7 @@ export class PostgreAdapter extends DatabaseAdapter<
   protected override buildDefaultPackageInfoSql(
     detectionLimit: number
   ): string {
-    return `${PostgreSqlCommand.SQL_GET_PACKAGE_INFO.trimEnd()}\nLIMIT ${detectionLimit}`;
+    return `${PostgresSqlCommand.SQL_GET_PACKAGE_INFO.trimEnd()}\nLIMIT ${detectionLimit}`;
   }
 
   /** Builds the shared structured-type contract from PostgreSQL catalog rows. */

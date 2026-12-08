@@ -1,9 +1,12 @@
+import { AsyncLocalStorage, AsyncResource } from 'node:async_hooks';
 import { Readable } from 'stream';
 
 import oracledb from 'oracledb';
 import { describe, expect, it, vi } from 'vitest';
 
 import { OracleAdapter } from '../../src/adapters/oracle/oracle-adapter.js';
+import { DataSource } from '../../src/typeorm/data-source/DataSource.js';
+import { OracleDriver } from '../../src/typeorm/driver/oracle/OracleDriver.js';
 import { OracleQueryRunner } from '../../src/typeorm/driver/oracle/OracleQueryRunner.js';
 import { createLogger } from '../support/helpers.js';
 
@@ -47,7 +50,7 @@ describe('OracleQueryRunner stream fetch handler', (): void => {
     const driver = {
       connection: dataSource,
       options: {},
-      oracle: { OUT_FORMAT_OBJECT: oracledb.OUT_FORMAT_OBJECT },
+      oracle: { OUT_FORMAT_OBJECT: oracledb.OUT_FORMAT_OBJECT, thin: true },
       setFetchTypeHandler: vi.fn((handler: TFetchTypeHandler): void => {
         registeredFetchTypeHandler = handler;
       }),
@@ -88,4 +91,101 @@ describe('OracleQueryRunner stream fetch handler', (): void => {
       },
     ]);
   });
+
+  it.each(['query', 'stream'] as const)(
+    'restores the Thick %s caller context and forwards the complete rowset',
+    async (operation): Promise<void> => {
+      const context = new AsyncLocalStorage<string>();
+      const nativeCallback = context.run(
+        'native',
+        () => new AsyncResource('oracle-native-fetch')
+      );
+      const firstColumn: oracledb.Metadata<unknown> = {
+        name: 'ID',
+        dbType: oracledb.DB_TYPE_NUMBER,
+      };
+      const rowset = [firstColumn, { ...firstColumn }];
+      const fetchContexts: Array<string | undefined> = [];
+      const handler = vi.fn(
+        (
+          column: oracledb.Metadata<unknown>,
+          columns?: ReadonlyArray<oracledb.Metadata<unknown>>
+        ): undefined => {
+          expect(column).toBe(firstColumn);
+          expect(columns).toBe(rowset);
+          const label = context.getStore();
+          fetchContexts.push(label);
+          if (label === 'kit') throw new Error('kit collision');
+        }
+      );
+      /** Simulates the native addon calling JS with its own async scope. */
+      function fetchInNativeScope(options: oracledb.ExecuteOptions): void {
+        const fetchTypeHandler = options.fetchTypeHandler;
+        if (!fetchTypeHandler) throw new Error('Expected a fetch handler');
+        nativeCallback.runInAsyncScope(() => {
+          // The driver passes its rowset as an additional JavaScript argument.
+          Reflect.apply(fetchTypeHandler, undefined, [firstColumn, rowset]);
+        });
+      }
+
+      const connection = {
+        callTimeout: 0,
+        async execute(
+          _query: string,
+          _parameters: Array<unknown>,
+          options: oracledb.ExecuteOptions
+        ): Promise<{ rows: Array<{ ID: number }> }> {
+          fetchInNativeScope(options);
+          return { rows: [{ ID: 1 }] };
+        },
+        queryStream(
+          _query: string,
+          _parameters: Array<unknown>,
+          options: oracledb.ExecuteOptions
+        ): Readable {
+          return Readable.from(
+            (function* (): Generator<{ ID: number }> {
+              fetchInNativeScope(options);
+              yield { ID: 1 };
+            })()
+          );
+        },
+      };
+      const dataSource = new DataSource({
+        type: 'oracle',
+        driver: { ...oracledb, thin: false },
+      });
+      const driver = dataSource.driver;
+      if (!(driver instanceof OracleDriver)) throw new Error('Expected Oracle');
+      driver.setFetchTypeHandler(handler);
+      // The runner only needs the mock's execute, queryStream and callTimeout.
+      vi.spyOn(driver, 'obtainMasterConnection').mockResolvedValue(
+        connection as oracledb.Connection
+      );
+      const queryRunner = new OracleQueryRunner(driver, 'master');
+
+      /** Runs the operation and consumes any stream outside the caller scope. */
+      async function run(label: string): Promise<Array<unknown>> {
+        const sql = 'SELECT 1 AS ID FROM dual';
+        if (operation === 'query') {
+          return context.run(label, () =>
+            queryRunner.query<Array<unknown>>(sql)
+          );
+        }
+        const stream = await context.run(label, () => queryRunner.stream(sql));
+        const rows: Array<unknown> = [];
+        for await (const row of stream) rows.push(row);
+        return rows;
+      }
+
+      try {
+        await expect(run('kit')).rejects.toThrow('kit collision');
+        await expect(run('direct')).resolves.toEqual([{ ID: 1 }]);
+        expect(handler).toHaveBeenCalledTimes(2);
+        expect(fetchContexts).toEqual(['kit', 'direct']);
+      } finally {
+        nativeCallback.emitDestroy();
+      }
+    }
+  );
 });

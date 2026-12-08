@@ -3,18 +3,18 @@ import { ServerError } from '../../utils/server-error.js';
 import { SqlIdentifier } from '../../utils/sql-identifier.js';
 import { DatabaseNotify } from '../abstract/database-notify.js';
 
-import { PostgreSqlCommand } from './postgre-sql.js';
+import { PostgresSqlCommand } from './postgres-sql.js';
 
-import type { PostgreConnection } from './postgre-connection.js';
 import type { ILoggerModule } from '../../types/logger.types.js';
 import type {
   INotifyRetryOptions,
-  IPostgreNotifyRestoreSettings,
+  IPostgresNotifyRestoreSettings,
   TNotifyCallbackGeneric,
 } from '../../types/notification.types.js';
+import type { PostgresConnection } from './postgres-connection.js';
 import type { Client } from 'pg';
 
-export class PostgreNotify extends DatabaseNotify<Client> {
+export class PostgresNotify extends DatabaseNotify<Client> {
   private readonly pendingRegistrationChannels = new Set<string>();
   private readonly notificationQueues = new Map<
     string,
@@ -23,12 +23,12 @@ export class PostgreNotify extends DatabaseNotify<Client> {
   private readonly closingNotificationChannels = new Set<string>();
 
   public constructor(
-    private readonly postgreConnection: PostgreConnection,
+    private readonly postgresConnection: PostgresConnection,
     protected override readonly logger: ILoggerModule,
     private readonly listenEventName?: string,
     private readonly maxNotificationQueue = DEFAULT_RESOURCE_LIMITS.maxNotificationQueue
   ) {
-    super(logger, postgreConnection);
+    super(logger, postgresConnection);
   }
 
   /**
@@ -37,10 +37,10 @@ export class PostgreNotify extends DatabaseNotify<Client> {
    */
   public getPackagesNotifySql(): string {
     if (this.listenEventName)
-      return PostgreSqlCommand.generateNotifyUpdatePackage(
+      return PostgresSqlCommand.generateNotifyUpdatePackage(
         this.listenEventName
       );
-    return PostgreSqlCommand.SQL_GET_NOTIFY_UPDATE_PACKAGE;
+    return PostgresSqlCommand.SQL_GET_NOTIFY_UPDATE_PACKAGE;
   }
 
   /**
@@ -145,12 +145,12 @@ export class PostgreNotify extends DatabaseNotify<Client> {
 
     let client: Client | undefined;
     try {
-      client = await this.postgreConnection.createSingleConnection();
+      client = await this.postgresConnection.createSingleConnection();
       this.assertCanRegisterNotification();
       await client.query(listenSql);
       this.assertCanRegisterNotification();
       const registeredClient = client;
-      this.postgreConnection.registerConnectionErrorHandler(
+      this.postgresConnection.registerConnectionErrorHandler(
         registeredClient,
         () => {
           if (this.notificationPool.get(channelName) !== registeredClient)
@@ -178,9 +178,9 @@ export class PostgreNotify extends DatabaseNotify<Client> {
       this.startConnectionHealthCheck({
         channelName,
         connection: registeredClient,
-        intervalMs: PostgreNotify.CONNECTION_HEALTH_CHECK_INTERVAL_MS,
+        intervalMs: PostgresNotify.CONNECTION_HEALTH_CHECK_INTERVAL_MS,
         isHealthy: (connection) =>
-          this.postgreConnection.isSingleConnectionHealthy(connection),
+          this.postgresConnection.isSingleConnectionHealthy(connection),
         restore: () =>
           this.restoreClientConnectionCallback<T>(
             channelName,
@@ -197,7 +197,7 @@ export class PostgreNotify extends DatabaseNotify<Client> {
         `Error registering notification listener: ${(error as Error).message}`,
         (error as Error).stack
       );
-      if (client) await this.postgreConnection.closeSingleConnection(client);
+      if (client) await this.postgresConnection.closeSingleConnection(client);
       throw error;
     } finally {
       this.pendingRegistrationChannels.delete(channelName);
@@ -342,11 +342,12 @@ export class PostgreNotify extends DatabaseNotify<Client> {
     channelName: string,
     notifyCallback: (args: TNotifyCallbackGeneric<T>) => void | Promise<void>,
     options: INotifyRetryOptions = {},
-    maxRetries = options.maxRetries ?? PostgreNotify.RESTORE_MAX_RETRIES,
-    retryDelayMs = options.retryDelayMs ?? PostgreNotify.RESTORE_RETRY_DELAY_MS,
-    currentRetry = PostgreNotify.RESTORE_CURRENT_RETRY
+    maxRetries = options.maxRetries ?? PostgresNotify.RESTORE_MAX_RETRIES,
+    retryDelayMs = options.retryDelayMs ??
+      PostgresNotify.RESTORE_RETRY_DELAY_MS,
+    currentRetry = PostgresNotify.RESTORE_CURRENT_RETRY
   ): Promise<void> {
-    await this.restoreNotification<IPostgreNotifyRestoreSettings<T>>({
+    await this.restoreNotification<IPostgresNotifyRestoreSettings<T>>({
       channelName,
       settings: {
         notifyCallback,
@@ -357,7 +358,7 @@ export class PostgreNotify extends DatabaseNotify<Client> {
       currentRetry,
       retryAfterMaxDelayMs:
         options.retryAfterMaxDelayMs ??
-        PostgreNotify.RESTORE_RETRY_AFTER_MAX_DELAY_MS,
+        PostgresNotify.RESTORE_RETRY_AFTER_MAX_DELAY_MS,
       restore: (settings) =>
         this.restoreClientConnection(
           channelName,

@@ -1,5 +1,6 @@
 import { CaseStrategyFactory } from '../case-strategy/case-strategy-factory.js';
 import { DataSource } from '../typeorm/data-source/DataSource.js';
+import { PostgresDriver } from '../typeorm/driver/postgres/PostgresDriver.js';
 import { ProcedureKitLogger } from '../typeorm/logger/ProcedureKitLogger.js';
 import {
   assertValidQueryTimeoutMs,
@@ -109,8 +110,9 @@ export class DatabaseInitializerBase {
 
   /**
    * Drops resources that were already closed by an initialization rollback.
-   * A later initialization must build a fresh adapter because notification
-   * implementations are terminal after `destroyNotifications()`.
+   * Preserves the PostgreSQL driver and its unused adapter while startup pools
+   * still need cleanup, so a retry cannot bypass that driver's guard. After
+   * notification shutdown, a later initialization must build a fresh adapter.
    */
   public resetAfterFailedInitialization(): void {
     if (this.isDataSourceInitialized) {
@@ -118,8 +120,22 @@ export class DatabaseInitializerBase {
         'Cannot reset DatabaseInitializerBase while DataSource is initialized'
       );
     }
+    const driver = this.appDataSourceInstance?.driver;
+    if (driver instanceof PostgresDriver && driver.hasPendingBootstrapCleanup)
+      return;
+
     this.appDataSourceInstance = null;
     this.databaseAdapterInstance = null;
+  }
+
+  /**
+   * Finishes PostgreSQL startup cleanup after initialization rejected and the kit is shutting down.
+   * @throws An error if a remaining PostgreSQL startup pool cannot be closed.
+   */
+  public async finishFailedBootstrapCleanup(): Promise<void> {
+    const driver = this.appDataSourceInstance?.driver;
+    if (driver instanceof PostgresDriver && driver.hasPendingBootstrapCleanup)
+      await driver.finishFailedBootstrapCleanup();
   }
 
   /**
@@ -269,9 +285,9 @@ export class DatabaseInitializerBase {
     };
     switch (this.dbConfig.type) {
       case 'postgres': {
-        const { PostgreAdapter } =
-          await import('../adapters/postgres/postgre-adapter.js');
-        return new PostgreAdapter(
+        const { PostgresAdapter } =
+          await import('../adapters/postgres/postgres-adapter.js');
+        return new PostgresAdapter(
           this.appDataSource,
           this.logger,
           fetchHandlerOptions,

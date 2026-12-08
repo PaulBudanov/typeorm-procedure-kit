@@ -1,12 +1,12 @@
 import { formatDatabaseIdentifier } from '../data-source/IdentifierQuoting.js';
 import { FindOptionsUtils } from '../find-options/FindOptionsUtils.js';
 
-import type { SelectQueryBuilder } from './SelectQueryBuilder.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { DataSource } from '../data-source/DataSource.js';
 import type { TIdentifierQuoting } from '../data-source/DataSourceOptions.js';
 import type { RelationMetadata } from '../metadata/RelationMetadata.js';
 import type { QueryRunner } from '../query-runner/QueryRunner.js';
+import type { SelectQueryBuilder } from './SelectQueryBuilder.js';
 
 /**
  * Wraps entities and creates getters/setters for their relations

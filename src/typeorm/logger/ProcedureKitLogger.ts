@@ -1,7 +1,6 @@
 import { QueryLogContextStorage } from '../../utils/query-log-context.js';
 import { safeStringify } from '../../utils/safe-stringify.js';
 
-import type { Logger } from './Logger.js';
 import type {
   ILoggerModule,
   TBindingLogMode,
@@ -10,6 +9,7 @@ import type {
 } from '../../types/logger.types.js';
 import type { QueryParameterValues } from '../driver/QueryParameters.js';
 import type { QueryRunner } from '../query-runner/QueryRunner.js';
+import type { Logger } from './Logger.js';
 
 export class ProcedureKitLogger implements Logger {
   private static readonly hiddenDriverErrorMessage =

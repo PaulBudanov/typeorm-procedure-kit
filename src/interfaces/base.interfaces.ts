@@ -1,10 +1,10 @@
-import type { IEntityOptions, IMigrationOptions } from './config.interfaces.js';
-import type { ILoggerModule } from './logger.interfaces.js';
 import type { TDbConfig } from '../types/config.types.js';
 import type {
   TBindingLogMode,
   TTypeOrmLoggerLevels,
 } from '../types/logger.types.js';
+import type { IEntityOptions, IMigrationOptions } from './config.interfaces.js';
+import type { ILoggerModule } from './logger.interfaces.js';
 
 export interface IModuleLoggerConfig {
   /**

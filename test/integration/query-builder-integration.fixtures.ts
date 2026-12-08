@@ -1,5 +1,5 @@
 import { OracleSerializer } from '../../src/adapters/oracle/oracle-serializer.js';
-import { PostgreSerializer } from '../../src/adapters/postgres/postgre-serializer.js';
+import { PostgresSerializer } from '../../src/adapters/postgres/postgres-serializer.js';
 import { CaseStrategyFactory } from '../../src/case-strategy/case-strategy-factory.js';
 import { DataSource } from '../../src/typeorm/data-source/DataSource.js';
 import { EntitySchema } from '../../src/typeorm/entity-schema/EntitySchema.js';
@@ -182,7 +182,7 @@ export function createQueryBuilderIntegrationDataSource(
   const { strategy } = CaseStrategyFactory.caseStrategyFactory('lowerCase');
 
   if (options.type === 'postgres') {
-    new PostgreSerializer(queryBuilderLogger, {
+    new PostgresSerializer(queryBuilderLogger, {
       caseStrategy: strategy,
       isNeedRegisterDefaultSerializers: false,
     }).registerFetchHandlerHook();

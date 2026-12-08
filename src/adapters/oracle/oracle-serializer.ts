@@ -5,11 +5,15 @@ import { ServerError } from '../../utils/server-error.js';
 import { DatabaseSerializer } from '../abstract/database-serializer.js';
 
 import type {
+  ISerializerContext,
   TOracleObjectDbTypeHandlerCast,
   TSerializerType,
   TSetSerializer,
 } from '../../types/serializer.types.js';
 import type { DbType, FetchTypeResponse } from 'oracledb';
+
+// The installed type declarations target 7.x, but node-oracledb added XMLTYPE in 6.3.0.
+const { DB_TYPE_XMLTYPE }: { DB_TYPE_XMLTYPE?: DbType } = oracledb;
 
 export class OracleSerializer extends DatabaseSerializer {
   /**
@@ -19,20 +23,21 @@ export class OracleSerializer extends DatabaseSerializer {
    *
    * BINARY covers both Oracle binary types, `RAW` and `BLOB`, as it covers the same types when
    * they come back as scalar OUT values.
+   * CHAR and VARCHAR cover their national character counterparts as well.
    */
   private static readonly OBJECT_TYPE_CAST: Readonly<
     Record<TSerializerType, ReadonlyArray<DbType>>
   > = {
     BINARY: [oracledb.DB_TYPE_RAW, oracledb.DB_TYPE_BLOB],
     BOOLEAN: [oracledb.DB_TYPE_BOOLEAN],
-    CHAR: [oracledb.DB_TYPE_CHAR],
+    CHAR: [oracledb.DB_TYPE_CHAR, oracledb.DB_TYPE_NCHAR],
     DATE: [oracledb.DB_TYPE_DATE],
-    VARCHAR: [oracledb.DB_TYPE_VARCHAR],
+    VARCHAR: [oracledb.DB_TYPE_VARCHAR, oracledb.DB_TYPE_NVARCHAR],
     JSON: [oracledb.DB_TYPE_JSON],
     TIMESTAMP: [oracledb.DB_TYPE_TIMESTAMP],
     TIMESTAMP_TZ: [oracledb.DB_TYPE_TIMESTAMP_TZ],
     TIMESTAMP_LTZ: [oracledb.DB_TYPE_TIMESTAMP_LTZ],
-    XML: [oracledb.DB_TYPE_XMLTYPE],
+    XML: DB_TYPE_XMLTYPE === undefined ? [] : [DB_TYPE_XMLTYPE],
   };
   /**
    * The type a converted column is fetched as, where it is not the column's own type.
@@ -49,6 +54,8 @@ export class OracleSerializer extends DatabaseSerializer {
   private static readonly CURSOR_DB_TYPE_NUMBER: number =
     oracledb.DB_TYPE_CURSOR.num;
   private objectDbTypeHandlerCast: TOracleObjectDbTypeHandlerCast = new Map();
+  /** Original names of columns processed by this serializer, including cached Thin metadata. */
+  private readonly rawColumnNames = new WeakMap<object, string>();
 
   /**
    * Registers a custom fetch handler for Oracle DB.
@@ -63,12 +70,11 @@ export class OracleSerializer extends DatabaseSerializer {
   /**
    * Creates an instance-scoped handler for an Oracle execute call.
    *
-   * node-oracledb invokes the handler once per column and supplies the whole
-   * rowset metadata array as the second argument. That array is rebuilt for
-   * every execute, so `rowsetMetaData[0] === metaData` marks the first column
-   * of one statement while every name is still raw. The collision check runs
-   * there and keeps no state between calls, which is why two separate queries
-   * sharing a column name can never be reported as a conflict.
+   * node-oracledb invokes the handler once per column. Starting with 6.9.0,
+   * it supplies the whole rowset metadata array as the second argument. The array can be rebuilt
+   * while Thin's statement cache reuses its column objects. The first-column
+   * callback checks the original names on every execution, and a column's
+   * name is transformed only the first time this serializer sees its object.
    *
    * That second argument is not part of the declared driver contract, so a
    * driver that omits it, or passes something other than an array, simply skips
@@ -80,10 +86,16 @@ export class OracleSerializer extends DatabaseSerializer {
   ) => FetchTypeResponse | undefined {
     return (metaData, rowsetMetaData): FetchTypeResponse | undefined => {
       this.checkRowsetColumnCollision(metaData, rowsetMetaData);
-      if (metaData.dbType !== oracledb.DB_TYPE_CURSOR)
-        metaData.name = this.options.caseStrategy.transformColumnName(
-          metaData.name
-        );
+      if (!this.rawColumnNames.has(metaData)) {
+        const rawName =
+          OracleSerializer.readColumnName(metaData) ?? metaData.name;
+        if (metaData.dbType !== oracledb.DB_TYPE_CURSOR)
+          metaData.name =
+            this.options.caseStrategy.transformColumnName(rawName);
+        // The driver reserves names before calling the handler, then adds any suffixes.
+        // Leave those final names in place when it revisits the same objects.
+        this.rawColumnNames.set(metaData, rawName);
+      }
       if (
         metaData.dbType !== undefined &&
         this.objectDbTypeHandlerCast.has(metaData.dbType)
@@ -94,13 +106,22 @@ export class OracleSerializer extends DatabaseSerializer {
           OracleSerializer.FETCH_TYPE_OVERRIDES.get(metaData.dbType) ??
           metaData.dbType;
         if (!this.hasSerializer(serializeKey)) return { type: fetchType };
-        const converter = (value: unknown): unknown =>
-          this.serializeValue(serializeKey, value, {
+        const converter = (value: unknown): unknown => {
+          const context: ISerializerContext = {
             source: 'fetch',
             database: 'oracle',
             name: metaData.name,
             databaseType: metaData.dbType?.columnTypeName,
-          });
+          };
+          // Thin passes the Promise from its XML decoder to the user converter
+          // and awaits the value the converter returns.
+          if (serializeKey === 'XML' && value instanceof Promise) {
+            return value.then((xml: unknown) =>
+              this.serializeValue(serializeKey, xml, context)
+            );
+          }
+          return this.serializeValue(serializeKey, value, context);
+        };
         return {
           type: fetchType,
           converter: converter,
@@ -111,25 +132,20 @@ export class OracleSerializer extends DatabaseSerializer {
   }
 
   /**
-   * Rejects, inside a kit call, a rowset whose columns would share one output name, and warns
-   * about it once anywhere else.
+   * Rejects a rowset whose columns would share one output name inside a kit
+   * call. Outside the kit it warns once per execution.
    *
-   * The check runs only on the first column of a rowset, while every name in
-   * the array is still raw, and does nothing on the remaining columns or when
-   * the driver supplies no rowset metadata. REF CURSOR columns keep their raw
-   * name because the handler never renames them, so they take part in the
-   * check under that raw name.
+   * The check runs only on the first column of a rowset and uses snapshots of
+   * original names for metadata objects already processed by this serializer.
+   * It does nothing when the driver supplies no rowset metadata. REF CURSOR
+   * columns participate under their raw names.
    *
-   * Outside a kit call the query carries on: the handler renames every column
-   * as usual, and node-oracledb then keeps each repeated name apart with a
-   * numeric suffix (`id`, `id_1`; `lib/impl/resultset.js` `_setup`).
+   * Outside a kit call, node-oracledb keeps repeated names apart with numeric
+   * suffixes (`id`, `id_1`; `lib/impl/resultset.js` `_setup`).
    *
-   * The second argument is undeclared by `@types/oracledb` and was only
-   * verified on node-oracledb 7.0.0, while the supported peer range is
-   * `^6.0.0 || ^7.0.0`. It is therefore validated rather than trusted: anything
-   * that is not a real array is ignored, and an entry without a string name is
-   * skipped. Either way the check is quietly lost, never turned into an error
-   * on a query the driver would have run.
+   * The second argument was introduced in node-oracledb 6.9.0. It is not
+   * declared by `@types/oracledb`. Only arrays are checked, and entries without
+   * a string name are skipped.
    * @param metaData - the column the driver is currently asking about.
    * @param rowsetMetaData - every column of a single Oracle statement.
    * @throws ServerError - inside a kit call, when two columns map onto the same output name.
@@ -142,7 +158,9 @@ export class OracleSerializer extends DatabaseSerializer {
     if (rowsetMetaData[0] !== metaData) return;
     const outputNames = new Map<string, string>();
     for (const column of rowsetMetaData) {
-      const rawName = OracleSerializer.readColumnName(column);
+      const rawName =
+        this.rawColumnNames.get(column) ??
+        OracleSerializer.readColumnName(column);
       if (rawName === undefined) continue;
       const outputName = OracleSerializer.isCursorColumn(column)
         ? rawName
@@ -170,7 +188,8 @@ export class OracleSerializer extends DatabaseSerializer {
   }
 
   /**
-   * Reads a rowset entry's raw column name, if it has a usable one.
+   * Reads the unsuffixed column name from metadata this serializer has not seen.
+   * Drivers predating `dbColumnName` supply only `name`.
    * @param column - one entry of the rowset metadata array.
    * @returns the raw name, or undefined when the entry carries no string name.
    */
@@ -178,7 +197,10 @@ export class OracleSerializer extends DatabaseSerializer {
     if (typeof column !== 'object' || column === null) return undefined;
     if (!('name' in column)) return undefined;
     const { name } = column;
-    return typeof name === 'string' ? name : undefined;
+    if (typeof name !== 'string') return undefined;
+    return 'dbColumnName' in column && typeof column.dbColumnName === 'string'
+      ? column.dbColumnName
+      : name;
   }
 
   /**
@@ -215,15 +237,21 @@ export class OracleSerializer extends DatabaseSerializer {
    * Records the strategy and maps its Oracle driver type onto it for the fetch type handler.
    * If a serializer with the same type already exists, it will be overridden.
    * @param options - a serializer already validated by `DatabaseSerializer.setSerializer`.
+   * @throws ServerError - when the installed Oracle driver lacks the required type.
    */
   protected override installSerializer(options: TSetSerializer): void {
+    const dbTypes = OracleSerializer.OBJECT_TYPE_CAST[options.serializerType];
+    if (dbTypes.length === 0)
+      throw new ServerError(
+        `Unknown serializer type: ${options.serializerType}`
+      );
+
     if (this.hasSerializer(options.serializerType)) {
       this.logger.warn(
         `Serializer with type ${options.serializerType} already exists, overriding...`
       );
       this.unregisterSerializer(options.serializerType);
     }
-    const dbTypes = OracleSerializer.OBJECT_TYPE_CAST[options.serializerType];
     for (const dbType of dbTypes) {
       if (this.objectDbTypeHandlerCast.has(dbType)) {
         this.logger.warn(

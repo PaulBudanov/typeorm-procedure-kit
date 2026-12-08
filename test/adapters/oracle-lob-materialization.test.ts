@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { setImmediate } from 'node:timers/promises';
 
 import oracledb from 'oracledb';
 import { describe, expect, it, vi } from 'vitest';
@@ -26,13 +27,9 @@ const passthroughSerializer: IOracleValueSerializer = {
 };
 
 function createMaterializer(
-  maxLobBytes = DEFAULT_RESOURCE_LIMITS.maxLobBytes
+  maxLobBytes = DEFAULT_RESOURCE_LIMITS.maxLobBytes,
+  logger: ILoggerModule = { error: vi.fn(), log: vi.fn(), warn: vi.fn() }
 ): OracleProcedureResultMaterializer {
-  const logger: ILoggerModule = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
   return new OracleProcedureResultMaterializer(
     logger,
     {
@@ -80,6 +77,9 @@ class ChunkedLob {
 
 /** The slice of node-oracledb's internal LOB implementation `Lob` calls. */
 interface IDriverLobImpl {
+  getChunkSize(): number;
+  getPieceSize(): number;
+  getLength(): number;
   getType(): oracledb.DbType;
   read(offset: number): Promise<string | Buffer | null>;
   close(): Promise<void>;
@@ -100,16 +100,24 @@ type TDriverLob = oracledb.Lob & {
  * Buffer for a BLOB. `Lob._read` pushes each read into its Readable side
  * as it is, so whatever the stream does to a string piece is what the
  * materializer receives.
+ * @param type - driver type of the test handle.
+ * @param reads - chunks returned by the default mock read.
+ * @param lifecycle - overrides for driver-level read and close operations.
+ * @returns a driver Lob wrapping those operations.
  */
 function createDriverLob(
   type: oracledb.DbType,
-  reads: Array<string | Buffer>
+  reads: Array<string | Buffer>,
+  lifecycle: Partial<Pick<IDriverLobImpl, 'read' | 'close'>> = {}
 ): TDriverLob {
   const { Lob } = oracledb as unknown as { Lob: new () => TDriverLob };
   const lob = new Lob();
   let next = 0;
   lob._setup(
     {
+      getChunkSize: (): number => 8192,
+      getPieceSize: (): number => 8192,
+      getLength: (): number => 0,
       getType: (): oracledb.DbType => type,
       read: (): Promise<string | Buffer | null> =>
         Promise.resolve(reads[next++] ?? null),
@@ -118,6 +126,7 @@ function createDriverLob(
         _acquireLock: (): Promise<void> => Promise.resolve(),
         _releaseLock: (): void => undefined,
       }),
+      ...lifecycle,
     },
     true
   );
@@ -281,6 +290,97 @@ describe('Oracle CLOB materialization', (): void => {
     expectLobLimitError(error, 3);
     expect(lob.pulledChunks).toBe(2);
     expect(lob.destroyCalls).toBe(1);
+  });
+
+  it.each([
+    ['CLOB', oracledb.DB_TYPE_CLOB, 'abcd'],
+    ['BLOB', oracledb.DB_TYPE_BLOB, Buffer.from([1, 2, 3, 4])],
+  ] as const)(
+    'closes an oversized driver %s before starting another read',
+    async (databaseType, type, chunk): Promise<void> => {
+      const events: Array<string> = [];
+      const lob = createDriverLob(type, [], {
+        read: async (offset): Promise<string | Buffer | null> => {
+          events.push(`read ${offset}`);
+          await setImmediate();
+          return offset === 1 ? chunk : null;
+        },
+        close: async (): Promise<void> => {
+          events.push('close started');
+          await setImmediate();
+          events.push('close finished');
+        },
+      });
+
+      expectLobLimitError(
+        await captureRejection(materializeOut(lob, databaseType, 3)),
+        3
+      );
+      expect(events).toEqual(['read 1', 'close started', 'close finished']);
+    }
+  );
+
+  it('preserves the byte limit failure when native close and its logger fail', async (): Promise<void> => {
+    const warn = vi.fn(() => {
+      throw new Error('Logger unavailable');
+    });
+    const lob = createDriverLob(oracledb.DB_TYPE_CLOB, ['oversized'], {
+      close: (): Promise<void> =>
+        Promise.reject(new Error('Native close failed')),
+    });
+
+    const error = await captureRejection(
+      createMaterializer(3, { error: vi.fn(), log: vi.fn(), warn }).materialize(
+        [],
+        [{ name: 'P_DOC', type: 'lob', databaseType: 'CLOB' }],
+        { P_DOC: lob }
+      )
+    );
+
+    expectLobLimitError(error, 3);
+    expect(warn).toHaveBeenCalledWith(
+      'Failed to destroy Oracle LOB: Native close failed'
+    );
+  });
+
+  it('rejects when a successful read is followed by a delayed native close failure', async (): Promise<void> => {
+    const closeError = new Error('Native close failed');
+    const lob = createDriverLob(oracledb.DB_TYPE_CLOB, ['small'], {
+      close: async (): Promise<void> => {
+        await setImmediate();
+        throw closeError;
+      },
+    });
+
+    await expect(materializeOut(lob, 'CLOB')).rejects.toBe(closeError);
+  });
+
+  it('waits for a discarded handle to close even when it emits an error first', async (): Promise<void> => {
+    const warn = vi.fn();
+    const lob = Object.assign(
+      new Readable({
+        read(): void {
+          throw new Error('Discarded LOB must not be read');
+        },
+        destroy(_error, callback): void {
+          this.emit('error', new Error('Cleanup failed'));
+          setTimeout(() => callback(null), 0);
+        },
+      }),
+      { type: oracledb.DB_TYPE_CLOB }
+    );
+
+    await createMaterializer(3, {
+      error: vi.fn(),
+      log: vi.fn(),
+      warn,
+    }).materialize([], [], { discarded: lob });
+
+    expect(lob.closed).toBe(true);
+    expect(warn).toHaveBeenCalledWith(
+      'Failed to destroy Oracle LOB: Cleanup failed'
+    );
+    expect(lob.listenerCount('error')).toBe(0);
   });
 
   it('destroys the LOB once it has been drained', async (): Promise<void> => {

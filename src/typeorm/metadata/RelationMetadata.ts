@@ -5,17 +5,17 @@ import { OrmUtils } from '../util/OrmUtils.js';
 
 import { EntityMetadata } from './EntityMetadata.js';
 
+import type { TFunction } from '../../types/utility.types.js';
+import type { ObjectLiteral } from '../common/ObjectLiteral.js';
+import type { RelationMetadataArgs } from '../metadata-args/RelationMetadataArgs.js';
 import type { ColumnMetadata } from './ColumnMetadata.js';
 import type { EmbeddedMetadata } from './EmbeddedMetadata.js';
 import type { ForeignKeyMetadata } from './ForeignKeyMetadata.js';
-import type { ObjectLiteral } from '../common/ObjectLiteral.js';
-import type { RelationMetadataArgs } from '../metadata-args/RelationMetadataArgs.js';
 import type { DeferrableType } from './types/DeferrableType.js';
 import type { OnDeleteType } from './types/OnDeleteType.js';
 import type { OnUpdateType } from './types/OnUpdateType.js';
 import type { PropertyTypeFactory } from './types/PropertyTypeInFunction.js';
 import type { RelationType } from './types/RelationTypes.js';
-import type { TFunction } from '../../types/utility.types.js';
 
 /**
  * Contains all information about some entity's relation.

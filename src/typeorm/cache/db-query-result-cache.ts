@@ -1,14 +1,14 @@
 import { formatDataSourceIdentifier } from '../data-source/IdentifierQuoting.js';
 import { Table } from '../schema-builder/table/Table.js';
 
-import type {
-  QueryResultCache,
-  QueryResultCacheOptions,
-} from './cache.types.js';
 import type { BaseDataSourceOptions } from '../data-source/BaseDataSourceOptions.js';
 import type { DataSource } from '../data-source/DataSource.js';
 import type { Driver } from '../driver/Driver.js';
 import type { QueryRunner } from '../query-runner/QueryRunner.js';
+import type {
+  QueryResultCache,
+  QueryResultCacheOptions,
+} from './cache.types.js';
 
 export class DbQueryResultCache implements QueryResultCache {
   private readonly cacheTableNameDefault = 'query_result_cache';

@@ -1,6 +1,6 @@
 import type {
   TNotifyCallbackGeneric,
-  TOracleNormilizeOptionsNotify,
+  TOracleNormalizeOptionsNotify,
 } from '../types/notification.types.js';
 import type { SubscriptionMessage, SubscriptionTable } from 'oracledb';
 
@@ -38,10 +38,10 @@ export interface INotifyRestoreOptions<TSettings> {
 export interface IOracleNotifyRestoreSettings<T> {
   sqlCommand: string;
   notifyCallback: (args: TNotifyCallbackGeneric<T>) => void | Promise<void>;
-  options: TOracleNormilizeOptionsNotify;
+  options: TOracleNormalizeOptionsNotify;
 }
 
-export interface IPostgreNotifyRestoreSettings<T> {
+export interface IPostgresNotifyRestoreSettings<T> {
   notifyCallback: (args: TNotifyCallbackGeneric<T>) => void | Promise<void>;
   options: INotifyRetryOptions;
 }
@@ -94,7 +94,7 @@ export interface INotifyPackageCallbackOracle {
  * package channel. Field names are matched case-insensitively and fields other
  * than `object` are ignored.
  */
-export interface INotifyPackageCallbackPostgre {
+export interface INotifyPackageCallbackPostgres {
   /**
    * Informational only. Every payload that names a configured package
    * refreshes it; which DDL sends a payload is the trigger's decision.

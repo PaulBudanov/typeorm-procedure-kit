@@ -48,14 +48,12 @@ describe('ServerError', (): void => {
   it('returns existing ServerError instances', (): void => {
     const error = new ServerError('broken');
 
-    expect(ServerError.ENSURE_SERVER_ERROR({ error, message: 'ignored' })).toBe(
-      error
-    );
+    expect(ServerError.ensure({ error, message: 'ignored' })).toBe(error);
   });
 
   it('wraps regular errors and unknown values', (): void => {
     const nodeError = new Error('node');
-    const wrapped = ServerError.ENSURE_SERVER_ERROR({
+    const wrapped = ServerError.ensure({
       error: nodeError,
       errorId: 'node-id',
     });
@@ -64,16 +62,16 @@ describe('ServerError', (): void => {
     expect(wrapped.errorId).toBe('node-id');
     expect(wrapped.errorContext).toBe(nodeError);
 
-    expect(
-      ServerError.ENSURE_SERVER_ERROR({ error: { code: 1 } }).message
-    ).toBe('{"code":1}');
+    expect(ServerError.ensure({ error: { code: 1 } }).message).toBe(
+      '{"code":1}'
+    );
   });
 
   it('preserves the original stack and complete cause chain', (): void => {
     const rootCause = new Error('connection failed');
     const original = new Error('driver failed', { cause: rootCause });
     original.stack = 'Error: driver failed\n    at original-driver.js:42:1';
-    const wrapped = ServerError.ENSURE_SERVER_ERROR({ error: original });
+    const wrapped = ServerError.ensure({ error: original });
 
     expect(wrapped.stack).toBe(original.stack);
     expect(wrapped.cause).toBe(original);
@@ -93,5 +91,28 @@ describe('ServerError', (): void => {
     });
 
     expect(error.stack).toBe('custom stack');
+  });
+
+  it('preserves the error contract through the deprecated alias', (): void => {
+    const rootCause = new Error('connection failed');
+    const driverError = new Error('driver failed', { cause: rootCause });
+    driverError.stack = 'Error: driver failed\n    at original-driver.js:42:1';
+    const options = {
+      error: driverError,
+      message: 'query failed',
+      errorId: 'err-alias',
+    };
+    const wrapped = ServerError.ensure(options);
+    const legacy = ServerError.ENSURE_SERVER_ERROR(options);
+
+    expect(legacy.message).toBe(wrapped.message);
+    expect(legacy.errorId).toBe(wrapped.errorId);
+    expect(legacy.stack).toBe(wrapped.stack);
+    expect(legacy.cause).toBe(wrapped.cause);
+    expect(legacy.errorContext).toBe(driverError);
+    expect(driverError.cause).toBe(rootCause);
+    expect(
+      ServerError.ENSURE_SERVER_ERROR({ error: wrapped, errorId: 'ignored' })
+    ).toBe(wrapped);
   });
 });

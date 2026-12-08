@@ -1,6 +1,5 @@
 import { ServerError } from '../../utils/server-error.js';
 
-import type { DatabaseConnection } from './database-connection.js';
 import type {
   TConnectionOptions,
   TConnectionTypes,
@@ -13,6 +12,7 @@ import type {
   IRestoreState,
   TNotifyCallbackGeneric,
 } from '../../types/notification.types.js';
+import type { DatabaseConnection } from './database-connection.js';
 
 export abstract class DatabaseNotify<
   T extends TConnectionTypes,

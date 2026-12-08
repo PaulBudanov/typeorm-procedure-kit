@@ -149,98 +149,80 @@ describe('driver session isolation', (): void => {
     expect(poolOptions?.types).toBe(typeOverrides);
   });
 
-  it('keeps parseInt8 overrides isolated per PostgreSQL driver', async (): Promise<void> => {
-    const typeRegistry = pg.types as unknown as {
-      builtins: { INT8: number };
-      getTypeParser: (oid: number) => (value: string) => unknown;
-    };
-    const globalInt8Parser = typeRegistry.getTypeParser(
-      typeRegistry.builtins.INT8
-    );
+  it.each(['configured', 'legacy'] as const)(
+    'keeps parseInt8 overrides isolated per PostgreSQL driver with %s parsers',
+    async (parserSetup): Promise<void> => {
+      const { types } = pg;
+      const int8Oid = types.builtins.INT8;
+      const globalInt8Parser = types.getTypeParser(int8Oid);
 
-    const createPoolOptions = async (
-      shouldParseInt8: boolean
-    ): Promise<pg.PoolConfig> => {
-      let poolOptions: pg.PoolConfig | undefined;
-      const pool = {
-        on: vi.fn(),
-        connect: vi.fn(
-          (
-            callback: (
-              error: Error | undefined,
-              client: pg.PoolClient,
-              done: () => void
-            ) => void
-          ): void => {
-            callback(
-              undefined,
-              { on: vi.fn() } as unknown as pg.PoolClient,
-              vi.fn()
-            );
-          }
-        ),
-      } as unknown as pg.Pool;
-      const poolConstructor = vi.fn(function (options: pg.PoolConfig): pg.Pool {
-        poolOptions = options;
-        return pool;
-      });
-      const postgresDriver = new Proxy(pg, {
-        get(target, property, receiver): unknown {
-          if (property === 'Pool') return poolConstructor;
-          return Reflect.get(target, property, receiver);
-        },
-      });
-      const driver = new TestPostgresDriver({
-        options: {
-          type: 'postgres',
-          driver: postgresDriver,
-          database: 'database',
-          parseInt8: shouldParseInt8,
-        } satisfies PostgresConnectionOptions,
-        logger: { log: vi.fn() },
-      } as unknown as DataSource);
-      driver.configureResultHandling(new pg.TypeOverrides(), (rows) => rows);
+      const createPoolOptions = async (
+        shouldParseInt8: boolean
+      ): Promise<pg.PoolConfig> => {
+        let poolOptions: pg.PoolConfig | undefined;
+        const pool = {
+          on: vi.fn(),
+          connect: vi.fn(
+            (
+              callback: (
+                error: Error | undefined,
+                client: pg.PoolClient,
+                done: () => void
+              ) => void
+            ): void => {
+              callback(
+                undefined,
+                { on: vi.fn() } as unknown as pg.PoolClient,
+                vi.fn()
+              );
+            }
+          ),
+        } as unknown as pg.Pool;
+        const poolConstructor = vi.fn(function (
+          options: pg.PoolConfig
+        ): pg.Pool {
+          poolOptions = options;
+          return pool;
+        });
+        const postgresDriver = new Proxy(pg, {
+          get(target, property, receiver): unknown {
+            if (property === 'Pool') return poolConstructor;
+            if (property === 'TypeOverrides' && parserSetup === 'legacy')
+              return undefined;
+            return Reflect.get(target, property, receiver);
+          },
+        });
+        const driver = new TestPostgresDriver({
+          options: {
+            type: 'postgres',
+            driver: postgresDriver,
+            database: 'database',
+            parseInt8: shouldParseInt8,
+          } satisfies PostgresConnectionOptions,
+          logger: { log: vi.fn() },
+        } as unknown as DataSource);
+        if (parserSetup === 'configured')
+          driver.configureResultHandling(
+            new pg.TypeOverrides(),
+            (rows) => rows
+          );
 
-      await driver.createTestPool();
-      if (!poolOptions) throw new TypeError('Expected PostgreSQL pool options');
-      return poolOptions;
-    };
+        await driver.createTestPool();
+        if (!poolOptions)
+          throw new TypeError('Expected PostgreSQL pool options');
+        return poolOptions;
+      };
 
-    const stringInt8Pool = await createPoolOptions(false);
-    const numberInt8Pool = await createPoolOptions(true);
+      const stringInt8Pool = await createPoolOptions(false);
+      const numberInt8Pool = await createPoolOptions(true);
 
-    expect(
-      stringInt8Pool.types?.getTypeParser(typeRegistry.builtins.INT8)('42')
-    ).toBe('42');
-    expect(
-      numberInt8Pool.types?.getTypeParser(typeRegistry.builtins.INT8)('42')
-    ).toBe(42);
-    expect(typeRegistry.getTypeParser(typeRegistry.builtins.INT8)).toBe(
-      globalInt8Parser
-    );
-  });
-
-  it('rejects parseInt8 when the pg runtime lacks TypeOverrides', async (): Promise<void> => {
-    const postgresWithoutTypeOverrides = new Proxy(pg, {
-      get(target, property, receiver): unknown {
-        if (property === 'TypeOverrides') return undefined;
-        return Reflect.get(target, property, receiver);
-      },
-    });
-    const driver = new TestPostgresDriver({
-      options: {
-        type: 'postgres',
-        driver: postgresWithoutTypeOverrides,
-        database: 'database',
-        parseInt8: true,
-      } satisfies PostgresConnectionOptions,
-      logger: { log: vi.fn() },
-    } as unknown as DataSource);
-
-    await expect(driver.createTestPool()).rejects.toThrow(
-      'PostgreSQL driver does not expose the TypeOverrides capability'
-    );
-  });
+      expect((stringInt8Pool.types ?? types).getTypeParser(int8Oid)('42')).toBe(
+        '42'
+      );
+      expect(numberInt8Pool.types?.getTypeParser(int8Oid)('42')).toBe(42);
+      expect(types.getTypeParser(int8Oid)).toBe(globalInt8Parser);
+    }
+  );
 
   it('defaults to UTC and rejects unsafe or unknown timezone values', (): void => {
     expect(normalizeSessionTimeZone()).toBe('UTC');

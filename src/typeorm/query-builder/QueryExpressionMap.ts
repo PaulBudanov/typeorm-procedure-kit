@@ -5,11 +5,6 @@ import { JoinAttribute } from './JoinAttribute.js';
 import { RelationCountAttribute } from './relation-count/RelationCountAttribute.js';
 import { RelationIdAttribute } from './relation-id/RelationIdAttribute.js';
 
-import type { QueryBuilder } from './QueryBuilder.js';
-import type { QueryBuilderCteOptions } from './QueryBuilderCte.js';
-import type { SelectQuery } from './SelectQuery.js';
-import type { SelectQueryBuilderOption } from './SelectQueryBuilderOption.js';
-import type { WhereClause } from './WhereClause.js';
 import type { TFunction } from '../../types/utility.types.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { DataSource } from '../data-source/DataSource.js';
@@ -20,6 +15,11 @@ import type { OrderByCondition } from '../find-options/OrderByCondition.js';
 import type { ColumnMetadata } from '../metadata/ColumnMetadata.js';
 import type { EntityMetadata } from '../metadata/EntityMetadata.js';
 import type { RelationMetadata } from '../metadata/RelationMetadata.js';
+import type { QueryBuilder } from './QueryBuilder.js';
+import type { QueryBuilderCteOptions } from './QueryBuilderCte.js';
+import type { SelectQuery } from './SelectQuery.js';
+import type { SelectQueryBuilderOption } from './SelectQueryBuilderOption.js';
+import type { WhereClause } from './WhereClause.js';
 
 /**
  * Contains all properties of the QueryBuilder that needs to be build a final query.

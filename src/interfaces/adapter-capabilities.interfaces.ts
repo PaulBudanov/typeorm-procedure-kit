@@ -1,9 +1,9 @@
-import type { INotifyRetryOptions } from './notification.interfaces.js';
 import type { TNotifyCallbackGeneric } from '../types/notification.types.js';
 import type {
   TSerializerTypeCastWithoutFormat,
   TSetSerializer,
 } from '../types/serializer.types.js';
+import type { INotifyRetryOptions } from './notification.interfaces.js';
 
 /** Serializer operations required by the public adapter facade. */
 export interface IAdapterSerializerCapability {

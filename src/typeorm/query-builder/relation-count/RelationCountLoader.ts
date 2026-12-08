@@ -1,12 +1,12 @@
 import { formatDatabaseIdentifier } from '../../data-source/IdentifierQuoting.js';
 import { OrmUtils } from '../../util/OrmUtils.js';
 
-import type { RelationCountAttribute } from './RelationCountAttribute.js';
-import type { RelationCountLoadResult } from './RelationCountLoadResult.js';
 import type { DataSource } from '../../data-source/DataSource.js';
 import type { TIdentifierQuoting } from '../../data-source/DataSourceOptions.js';
 import type { ColumnMetadata } from '../../metadata/ColumnMetadata.js';
 import type { QueryRunner } from '../../query-runner/QueryRunner.js';
+import type { RelationCountAttribute } from './RelationCountAttribute.js';
+import type { RelationCountLoadResult } from './RelationCountLoadResult.js';
 
 export class RelationCountLoader {
   // -------------------------------------------------------------------------

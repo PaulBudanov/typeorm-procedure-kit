@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { OracleAdapter } from '../../src/adapters/oracle/oracle-adapter.js';
 import { OracleSqlCommand } from '../../src/adapters/oracle/oracle-sql.js';
-import { PostgreAdapter } from '../../src/adapters/postgres/postgre-adapter.js';
-import { PostgreSqlCommand } from '../../src/adapters/postgres/postgre-sql.js';
+import { PostgresAdapter } from '../../src/adapters/postgres/postgres-adapter.js';
+import { PostgresSqlCommand } from '../../src/adapters/postgres/postgres-sql.js';
 import { NO_ARGUMENT_SENTINEL } from '../../src/consts/procedure.consts.js';
 import { DEFAULT_RESOURCE_LIMITS } from '../../src/utils/resource-limits.js';
 import { ServerError } from '../../src/utils/server-error.js';
@@ -41,10 +41,10 @@ function createOracleAdapter(
   );
 }
 
-function createPostgreAdapter(
+function createPostgresAdapter(
   resourceLimits?: Partial<IResourceLimits>
-): PostgreAdapter {
-  return new PostgreAdapter(
+): PostgresAdapter {
+  return new PostgresAdapter(
     { options: { replication: { master: {} } } } as never,
     createLogger(),
     {
@@ -90,7 +90,7 @@ class PlaceholderlessOracleAdapter extends OracleAdapter {
   }
 }
 
-class PlaceholderlessPostgreAdapter extends PostgreAdapter {
+class PlaceholderlessPostgresAdapter extends PostgresAdapter {
   protected override buildDefaultPackageInfoSql(
     detectionLimit: number
   ): string {
@@ -179,11 +179,11 @@ describe('adapter shared package-info skeleton', (): void => {
   });
 
   it('reproduces the PostgreSQL metadata SQL byte for byte', (): void => {
-    const sql = createPostgreAdapter().generatePackageInfoSql('Public');
+    const sql = createPostgresAdapter().generatePackageInfoSql('Public');
 
     expect(sql).toBe(
       `${inlinePackageName(
-        PostgreSqlCommand.SQL_GET_PACKAGE_INFO,
+        PostgresSqlCommand.SQL_GET_PACKAGE_INFO,
         "'public'"
       ).trimEnd()}\nLIMIT 10001`
     );
@@ -210,7 +210,7 @@ describe('adapter shared package-info skeleton', (): void => {
   );
 
   it('returns caller supplied PostgreSQL metadata SQL untouched and unlimited', (): void => {
-    const sql = createPostgreAdapter().generatePackageInfoSql(
+    const sql = createPostgresAdapter().generatePackageInfoSql(
       'Public',
       CUSTOM_POSTGRES_SQL
     );
@@ -235,7 +235,7 @@ describe('adapter shared package-info skeleton', (): void => {
         .endsWith('\n) WHERE ROWNUM <= 26')
     ).toBe(true);
     expect(
-      createPostgreAdapter(resourceLimits)
+      createPostgresAdapter(resourceLimits)
         .generatePackageInfoSql('public')
         .endsWith('\nLIMIT 26')
     ).toBe(true);
@@ -251,7 +251,7 @@ describe('adapter shared package-info skeleton', (): void => {
       ).generatePackageInfoSql('pkg')
     ).toContain(`FETCH FIRST ${Number.MAX_SAFE_INTEGER} ROWS ONLY`);
     expect(
-      createPostgreAdapter(resourceLimits).generatePackageInfoSql('public')
+      createPostgresAdapter(resourceLimits).generatePackageInfoSql('public')
     ).toContain(`LIMIT ${Number.MAX_SAFE_INTEGER}`);
   });
 
@@ -260,13 +260,13 @@ describe('adapter shared package-info skeleton', (): void => {
       createOracleAdapter().generatePackageInfoSql('pkg', 'SELECT 1 FROM DUAL');
     }).toThrow(ServerError);
     expect((): void => {
-      createPostgreAdapter().generatePackageInfoSql('public', 'select 1');
+      createPostgresAdapter().generatePackageInfoSql('public', 'select 1');
     }).toThrow(ServerError);
   });
 
   it('keeps blaming the caller template when procedureMetadataSql lacks the placeholder', (): void => {
     const error = captureError(() =>
-      createPostgreAdapter().generatePackageInfoSql('public', 'select 1')
+      createPostgresAdapter().generatePackageInfoSql('public', 'select 1')
     );
 
     expect((error as ServerError).message).toBe(
@@ -298,7 +298,7 @@ describe('adapter shared package-info skeleton', (): void => {
     [
       'PostgreSQL',
       (): { generatePackageInfoSql(packageName: string): string } =>
-        new PlaceholderlessPostgreAdapter(
+        new PlaceholderlessPostgresAdapter(
           { options: { replication: { master: {} } } } as never,
           createLogger(),
           {
@@ -381,7 +381,7 @@ describe('adapter shared package-info skeleton', (): void => {
       )
     ).toEqual({ ping: [] });
     expect(
-      createPostgreAdapter().sortArgumentsAlgorithm(
+      createPostgresAdapter().sortArgumentsAlgorithm(
         postgresRows,
         ['ping'],
         'public',

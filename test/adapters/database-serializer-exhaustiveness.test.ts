@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { SERIALIZER_TYPES } from '../../src/adapters/abstract/database-serializer.js';
 import { OracleSerializer } from '../../src/adapters/oracle/oracle-serializer.js';
-import { PostgreSerializer } from '../../src/adapters/postgres/postgre-serializer.js';
+import { PostgresSerializer } from '../../src/adapters/postgres/postgres-serializer.js';
 import { ServerError } from '../../src/utils/server-error.js';
 import { createLogger } from '../support/helpers.js';
 
@@ -32,7 +32,7 @@ const caseStrategy = {
 };
 
 /** Exposes the protected registry views of `DatabaseSerializer` to the assertions below. */
-class ProbeSerializer extends PostgreSerializer {
+class ProbeSerializer extends PostgresSerializer {
   public get exposedRegisteredSerializerTypes(): ReadonlyArray<TSerializerType> {
     return this.registeredSerializerTypes;
   }
@@ -141,7 +141,7 @@ describe('serializer type exhaustiveness', (): void => {
   it('registers, reports and clears every serializer type', (): void => {
     const serializer = createProbeSerializer();
     // Reverse registration order: the registry views must still use the canonical order, which
-    // PostgreSerializer.deleteSerializer relies on when it looks for a replacement parser.
+    // PostgresSerializer.deleteSerializer relies on when it looks for a replacement parser.
     for (const serializerType of [...SERIALIZER_TYPES].reverse()) {
       serializer.setSerializer({
         serializerType,

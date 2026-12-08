@@ -1,7 +1,6 @@
 import { QueryLogContextStorage } from './query-log-context.js';
 import { safeStringify } from './safe-stringify.js';
 
-import type { ServerError } from './server-error.js';
 import type { ILoggerModule, TBindingLogMode } from '../types/logger.types.js';
 import type {
   IBindingsObjectReturn,
@@ -9,6 +8,7 @@ import type {
   ISqlBindingLogItem,
   TQueryLogContext,
 } from '../types/utility.types.js';
+import type { ServerError } from './server-error.js';
 
 export class QueryTimer {
   private static readonly sensitiveBindingName =

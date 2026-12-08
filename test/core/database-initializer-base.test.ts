@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import pg from 'pg';
+import { describe, expect, it, vi } from 'vitest';
 
 import { DatabaseInitializerBase } from '../../src/core/database-initializer-base.js';
+import { TypeOrmProcedureKit } from '../../src/core/index.js';
 import { NotifyBase } from '../../src/core/notify-base.js';
+import { DataSource } from '../../src/typeorm/data-source/DataSource.js';
 import { ProcedureKitLogger } from '../../src/typeorm/logger/ProcedureKitLogger.js';
 import { ServerError } from '../../src/utils/server-error.js';
 import { createLogger } from '../support/helpers.js';
@@ -392,6 +395,204 @@ describe('DatabaseInitializerBase resource config', (): void => {
 });
 
 describe('DatabaseInitializerBase rollback reset', (): void => {
+  it('keeps the PostgreSQL driver and adapter until a failed startup is cleaned up', async (): Promise<void> => {
+    const startupError = new Error('replica probe failed');
+    const failed = new pg.Pool();
+    vi.spyOn(failed, 'connect').mockImplementation((callback) => {
+      callback(startupError, undefined, vi.fn());
+    });
+    const late = new pg.Pool();
+    const lateClient = Object.assign(new pg.Client(), { release: vi.fn() });
+    let finishLateProbe: (() => void) | undefined;
+    vi.spyOn(late, 'connect').mockImplementation((callback) => {
+      finishLateProbe = () =>
+        callback(undefined, lateClient, lateClient.release);
+    });
+    const lateClose = vi.spyOn(late, 'end').mockImplementationOnce(() => {
+      throw new Error('late close failed');
+    });
+    const pools = [failed, late];
+    const allocatePool = vi
+      .spyOn(pg, 'Pool')
+      .mockImplementation(function allocate() {
+        const pool = pools.shift();
+        if (!pool) throw new Error('unexpected pool allocation');
+        return pool;
+      });
+    const master = {
+      host: 'master',
+      port: 5432,
+      database: 'db',
+      username: 'user',
+      password: 'pass',
+    };
+    const initializer = new DatabaseInitializerBase(
+      {
+        type: 'postgres',
+        master,
+        slaves: [
+          { ...master, host: 'failed' },
+          { ...master, host: 'late' },
+        ],
+        poolSize: 1,
+        parseInt8AsNumber: false,
+      },
+      { module: createLogger() }
+    );
+
+    try {
+      await expect(initializer.initDatabaseModule()).rejects.toBe(startupError);
+      const firstDataSource = initializer.appDataSource;
+      const firstAdapter = initializer.databaseAdapter;
+
+      initializer.resetAfterFailedInitialization();
+      await expect(initializer.initDatabaseModule()).rejects.toThrow(
+        'still in progress'
+      );
+      expect(initializer.appDataSource).toBe(firstDataSource);
+      expect(initializer.databaseAdapter).toBe(firstAdapter);
+      expect(allocatePool).toHaveBeenCalledTimes(2);
+
+      finishLateProbe?.();
+      finishLateProbe = undefined;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(lateClose).toHaveBeenCalledOnce();
+
+      initializer.resetAfterFailedInitialization();
+      expect(initializer.appDataSource).toBe(firstDataSource);
+      expect(initializer.databaseAdapter).toBe(firstAdapter);
+      await firstDataSource.driver.disconnect();
+      expect(lateClose).toHaveBeenCalledTimes(2);
+
+      initializer.resetAfterFailedInitialization();
+      const initialize = vi
+        .spyOn(DataSource.prototype, 'initialize')
+        .mockImplementation(function initializeWithoutDatabase(
+          this: DataSource
+        ) {
+          return Promise.resolve(this);
+        });
+      try {
+        await initializer.initDatabaseModule();
+        expect(initializer.appDataSource).not.toBe(firstDataSource);
+        expect(initializer.databaseAdapter).not.toBe(firstAdapter);
+      } finally {
+        initialize.mockRestore();
+      }
+    } finally {
+      finishLateProbe?.();
+      allocatePool.mockRestore();
+    }
+  });
+
+  it.each([
+    { name: 'retries successfully', retryError: undefined },
+    {
+      name: 'reports a failed retry',
+      retryError: new Error('late pool close still failed'),
+    },
+  ])(
+    'shuts down after a failed replica probe and $name',
+    async ({ retryError }): Promise<void> => {
+      const startupError = new Error('replica probe failed');
+      const failed = new pg.Pool();
+      vi.spyOn(failed, 'connect').mockImplementation((callback) => {
+        callback(startupError, undefined, vi.fn());
+      });
+      const failedClose = vi.spyOn(failed, 'end');
+      const late = new pg.Pool();
+      const release = vi.fn();
+      const lateClient = Object.assign(new pg.Client(), { release });
+      let finishLateProbe: (() => void) | undefined;
+      vi.spyOn(late, 'connect').mockImplementation((callback) => {
+        finishLateProbe = () => callback(undefined, lateClient, release);
+      });
+      const lateClose = vi.spyOn(late, 'end').mockImplementationOnce(() => {
+        throw new Error('first late pool close failed');
+      });
+      if (retryError)
+        lateClose.mockImplementationOnce(() => {
+          throw retryError;
+        });
+      const pools = [failed, late];
+      const allocatePool = vi
+        .spyOn(pg, 'Pool')
+        .mockImplementation(function allocate() {
+          const pool = pools.shift();
+          if (!pool) throw new Error('unexpected pool allocation');
+          return pool;
+        });
+      const master = {
+        host: 'master',
+        port: 5432,
+        database: 'db',
+        username: 'user',
+        password: 'pass',
+      };
+      const kit = new TypeOrmProcedureKit({
+        config: {
+          type: 'postgres',
+          master,
+          slaves: [
+            { ...master, host: 'failed' },
+            { ...master, host: 'late' },
+          ],
+          poolSize: 1,
+          parseInt8AsNumber: false,
+        },
+        logger: { module: createLogger() },
+      });
+      const pending = Symbol('pending');
+
+      try {
+        const startup = kit.initDatabase().catch((error: unknown) => error);
+        await vi.waitFor(() => expect(finishLateProbe).toBeTypeOf('function'));
+        expect(
+          await Promise.race([
+            startup,
+            new Promise<symbol>((resolve) =>
+              setImmediate(() => resolve(pending))
+            ),
+          ])
+        ).toBe(startupError);
+        expect(failedClose).toHaveBeenCalledOnce();
+        expect(lateClose).not.toHaveBeenCalled();
+
+        const shutdown = kit.destroy().catch((error: unknown) => error);
+        expect(
+          await Promise.race([
+            shutdown,
+            new Promise<symbol>((resolve) =>
+              setImmediate(() => resolve(pending))
+            ),
+          ])
+        ).toBe(pending);
+        if (!finishLateProbe)
+          throw new Error('late replica probe did not start');
+        finishLateProbe();
+        finishLateProbe = undefined;
+
+        const outcome = await shutdown;
+        expect(release).toHaveBeenCalledOnce();
+        expect(release).toHaveBeenCalledBefore(lateClose);
+        expect(lateClose).toHaveBeenCalledTimes(2);
+        expect(allocatePool).toHaveBeenCalledTimes(2);
+        if (retryError) {
+          expect(outcome).toBeInstanceOf(AggregateError);
+          expect(outcome).toMatchObject({
+            message: 'Some resources failed to cleanup during shutdown',
+            errors: [{ cause: retryError }],
+          });
+        } else {
+          expect(outcome).toBeUndefined();
+        }
+      } finally {
+        finishLateProbe?.();
+        allocatePool.mockRestore();
+      }
+    }
+  );
+
   it('recreates DataSource and adapter after a real NotifyBase is destroyed', async (): Promise<void> => {
     const initializer = new DatabaseInitializerBase(
       {

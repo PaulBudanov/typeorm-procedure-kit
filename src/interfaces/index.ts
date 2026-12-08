@@ -17,13 +17,13 @@ export type {
   ICreateNotify,
   INotifyHealthCheckOptions,
   INotifyPackageCallbackOracle,
-  INotifyPackageCallbackPostgre,
+  INotifyPackageCallbackPostgres,
   INotifyRestoreOptions,
   INotifyRetryOptions,
   IOracleNotifyMsg,
   IOracleNotifyRestoreSettings,
   IOracleOptionsNotify,
-  IPostgreNotifyRestoreSettings,
+  IPostgresNotifyRestoreSettings,
 } from './notification.interfaces.js';
 export type {
   IProcedureArgumentBase,

@@ -58,9 +58,22 @@ remain the source of truth for individual changes.
 | Session isolation       | Validated per-connection `sessionTimeZone`, default UTC sessions, per-pool result parser/fetch-handler configuration.                                     |
 | Query builders          | Configurable identifier quoting, database-column/property-path resolution, compound count fixes, Oracle/PostgreSQL `RETURNING`, safe SQL-tag helpers.     |
 | Metadata and typing     | Generic-aware entity metadata, relation-aware property maps, stricter repository/entity manager/query builder/find option types.                          |
-| Naming and results      | Shared case strategy for ORM metadata and native rows, explicit custom database column maps, structured Oracle out-bind handling.                         |
+| Naming and results      | Shared case strategy for application rows, explicit custom database column maps, structured Oracle out-bind handling, native catalog column names and types. |
 | Logging and lifecycle   | ProcedureKit logger routing, slow-query reporting, connection cleanup, query runner and cache resource ownership, lazy-relation child rejection handling. |
 | Security                | SHA-256 internal alias hashing, identifier validation, removal of callback-based raw SQL shortcuts in favor of explicit trusted fragments.                |
+
+PostgreSQL startup preserves fail-fast replica probing. If startup fails, the
+driver releases the bootstrap query runner and closes pools from that attempt,
+including pools whose probes finish later. The driver accepts retries once the
+previous attempt's probes and cleanup have finished. The startup error remains
+available alongside any cleanup errors already known when startup rejects.
+Final kit shutdown waits for outstanding replica probes and retries any pool
+closure that failed. Replica probes use the driver's connection timeout.
+
+For Oracle Thick queries and streams, the query runner binds fetch type
+handlers to the current operation's async context before calling OCI. This
+preserves the kit's result checks when the native callback enters JavaScript
+in a different context.
 
 ### Intentional identifier-quoting divergence
 
@@ -111,6 +124,21 @@ the original loading promise on the entity. It only handles rejection on the
 discarded child created to cache a fulfilled value, preventing a second
 `unhandledRejection` without changing the promise observed by callers. Reapply
 this regression test explicitly during an upstream synchronization.
+
+The Oracle and PostgreSQL query runners route their catalog reads through a
+private execution path. Catalog readers use column names and values from the
+database drivers. Oracle Thin separates catalog statements from application
+statements in its per-connection cache with a SQL comment. With node-postgres,
+catalog reads also use the driver's default type registry per query. The
+optional `pg-native` client uses its connection-level parsers. Application
+queries, repositories, query builders and streams keep the configured result hooks.
+Route new catalog readers through the same path to preserve their native keys.
+
+The PostgreSQL adapter and standalone driver keep text parser overrides in a
+local registry passed to the pool through `types.getTypeParser`. This preserves
+serializer and `parseInt8` isolation with older releases such as `pg@8.5.1`,
+which load through the default module export and do not export `TypeOverrides`.
+Unconfigured OIDs and binary lookups use the driver's default parsers.
 
 Oracle bootstrap reads `oracleServerVersionString` from its physical
 connection, always releases the metadata query runner, and closes every pool

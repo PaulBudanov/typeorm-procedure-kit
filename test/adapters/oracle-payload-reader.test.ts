@@ -16,7 +16,7 @@ import type { IBindingsObjectReturn } from '../../src/types/utility.types.js';
  * How a named payload is resolved to one procedure argument, driven through
  * `OracleAdapter.makeBindings` with real procedure metadata. The same cases,
  * under the same names, run against PostgreSQL in
- * `postgre-payload-reader.test.ts`, so the two vendors can be compared case by
+ * `postgres-payload-reader.test.ts`, so the two vendors can be compared case by
  * case.
  */
 

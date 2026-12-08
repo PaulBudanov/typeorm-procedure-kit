@@ -4,7 +4,7 @@ import { SqlIdentifier } from '../../utils/sql-identifier.js';
 import type { IProcedureStructuredType } from '../../types/procedure.types.js';
 
 /** Quotes a metadata-derived PostgreSQL composite type as a SQL identifier. */
-export function quotePostgreCompositeType(
+export function quotePostgresCompositeType(
   structuredType: IProcedureStructuredType
 ): string {
   if (structuredType.kind !== 'postgres-composite') {
@@ -24,11 +24,11 @@ export function quotePostgreCompositeType(
 }
 
 /** Enforces the deliberately flat first-version composite contract. */
-export function assertSupportedPostgreComposite(
+export function assertSupportedPostgresComposite(
   argumentType: string | undefined,
   structuredType: IProcedureStructuredType
 ): void {
-  const qualifiedType = quotePostgreCompositeType(structuredType);
+  const qualifiedType = quotePostgresCompositeType(structuredType);
   if (argumentType?.trim().endsWith('[]') === true) {
     throw new ServerError(
       `PostgreSQL composite arrays are not supported: ${qualifiedType}[]`

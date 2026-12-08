@@ -3,16 +3,15 @@ import { ServerError } from '../../utils/server-error.js';
 import { ProcedureResourceTracker } from '../abstract/procedure-resource-tracker.js';
 
 import {
-  assertSupportedPostgreComposite,
-  quotePostgreCompositeType,
-} from './postgre-composite.js';
-import { PostgreUnnamedPortalError } from './postgre-portal-name.js';
+  assertSupportedPostgresComposite,
+  quotePostgresCompositeType,
+} from './postgres-composite.js';
+import { PostgresUnnamedPortalError } from './postgres-portal-name.js';
 
-import type { PostgrePortalName } from './postgre-portal-name.js';
 import type {
   IPortalOutput,
-  IPostgreValueSerializer,
-} from '../../interfaces/postgre-result-materializer.interfaces.js';
+  IPostgresValueSerializer,
+} from '../../interfaces/postgres-result-materializer.interfaces.js';
 import type { EntityManager } from '../../typeorm/entity-manager/EntityManager.js';
 import type { IRegisteredFetchHandlerOptions } from '../../types/adapter.types.js';
 import type { ILoggerModule } from '../../types/logger.types.js';
@@ -25,16 +24,17 @@ import type {
   IProcedureOutBinding,
   IProcedureResult,
 } from '../../types/utility.types.js';
+import type { PostgresPortalName } from './postgres-portal-name.js';
 
 /** Materializes PostgreSQL scalar outputs and refcursor portals. */
-export class PostgreProcedureResultMaterializer {
+export class PostgresProcedureResultMaterializer {
   private static readonly CURSOR_FETCH_BATCH_SIZE = 1000;
 
   public constructor(
     private readonly logger: ILoggerModule,
     private readonly options: IRegisteredFetchHandlerOptions,
-    private readonly portalNames: PostgrePortalName,
-    private readonly serializer: IPostgreValueSerializer
+    private readonly portalNames: PostgresPortalName,
+    private readonly serializer: IPostgresValueSerializer
   ) {}
 
   public async materialize<
@@ -89,7 +89,7 @@ export class PostgreProcedureResultMaterializer {
             outBinding.name
           );
         } catch (error: unknown) {
-          if (error instanceof PostgreUnnamedPortalError) {
+          if (error instanceof PostgresUnnamedPortalError) {
             portals.set(outBinding.name, {
               outputName,
               portalName: error.portalName,
@@ -166,7 +166,7 @@ export class PostgreProcedureResultMaterializer {
     const bindings: Array<unknown> = [];
     const selectExpressions = compositeBindings.map((binding, index) => {
       const structuredType = binding.structuredType;
-      assertSupportedPostgreComposite(binding.databaseType, structuredType);
+      assertSupportedPostgresComposite(binding.databaseType, structuredType);
       const outputName = this.options.caseStrategy.transformColumnName(
         binding.name
       );
@@ -178,7 +178,7 @@ export class PostgreProcedureResultMaterializer {
           outputName
         ) ?? null
       );
-      const qualifiedType = quotePostgreCompositeType(structuredType);
+      const qualifiedType = quotePostgresCompositeType(structuredType);
       return `to_jsonb($${index + 1}::${qualifiedType})::text AS "tpk_composite_${index}"`;
     });
     const conversionRows = await manager.query<Array<Record<string, unknown>>>(
@@ -338,7 +338,7 @@ export class PostgreProcedureResultMaterializer {
     try {
       for (;;) {
         const fetchSize = Math.min(
-          PostgreProcedureResultMaterializer.CURSOR_FETCH_BATCH_SIZE,
+          PostgresProcedureResultMaterializer.CURSOR_FETCH_BATCH_SIZE,
           tracker.remainingRows + 1
         );
         const batch = await manager.query<Array<TRow>>(
@@ -370,12 +370,12 @@ export class PostgreProcedureResultMaterializer {
     if (fetchError !== undefined) {
       throw fetchError instanceof Error
         ? fetchError
-        : ServerError.ENSURE_SERVER_ERROR({ error: fetchError });
+        : ServerError.ensure({ error: fetchError });
     }
     if (closeError !== undefined) {
       throw closeError instanceof Error
         ? closeError
-        : ServerError.ENSURE_SERVER_ERROR({ error: closeError });
+        : ServerError.ensure({ error: closeError });
     }
     return rows;
   }

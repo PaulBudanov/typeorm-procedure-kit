@@ -1,5 +1,6 @@
-import { TypeOverrides, types } from 'pg';
+import pg from 'pg';
 
+import { PostgresTypeOverrides } from '../../typeorm/driver/postgres/PostgresTypeOverrides.js';
 import { isInKitCall } from '../../utils/kit-call-context.js';
 import { ServerError } from '../../utils/server-error.js';
 import { DatabaseSerializer } from '../abstract/database-serializer.js';
@@ -10,14 +11,19 @@ import type {
 } from '../../types/serializer.types.js';
 import type { CustomTypesConfig, FieldDef } from 'pg';
 
-export class PostgreSerializer extends DatabaseSerializer {
+const { types } = pg;
+
+export class PostgresSerializer extends DatabaseSerializer {
   /**
    * Type OIDs for every serializer type. Complete by construction, so a new member of
    * `TSerializerType` does not compile until it is mapped here. It is only ever indexed with a
    * member already validated by `DatabaseSerializer`, never with a caller's raw value.
    */
   private static readonly OBJECT_TYPE_CAST: Readonly<
-    Record<TSerializerType, ReadonlyArray<number>>
+    Record<
+      TSerializerType,
+      ReadonlyArray<Parameters<typeof types.getTypeParser>[0]>
+    >
   > = {
     BINARY: [types.builtins.BYTEA],
     BOOLEAN: [types.builtins.BOOL],
@@ -30,7 +36,7 @@ export class PostgreSerializer extends DatabaseSerializer {
     TIMESTAMP_LTZ: [types.builtins.TIMESTAMPTZ],
     XML: [types.builtins.XML],
   };
-  private readonly typeOverrides = new TypeOverrides();
+  private readonly typeOverrides = new PostgresTypeOverrides(types);
   /** The name plan of the last described statement; see `resolveDescribedOutputNames`. */
   private describedOutputNames:
     | {
@@ -40,11 +46,11 @@ export class PostgreSerializer extends DatabaseSerializer {
       }
     | undefined;
   private readonly defaultTypeParsers = new Map<
-    number,
+    Parameters<typeof types.getTypeParser>[0],
     (value: string) => unknown
   >(
     Array.from(
-      new Set(Object.values(PostgreSerializer.OBJECT_TYPE_CAST).flat())
+      new Set(Object.values(PostgresSerializer.OBJECT_TYPE_CAST).flat())
     ).map((oid) => [oid, types.getTypeParser(oid)])
   );
 
@@ -77,7 +83,7 @@ export class PostgreSerializer extends DatabaseSerializer {
     const collisionHandling = isInKitCall() ? 'error' : 'warn';
     if (fields.length === 0) {
       return rows.map((row) =>
-        PostgreSerializer.isRowObject(row)
+        PostgresSerializer.isRowObject(row)
           ? this.renameRow(
               row,
               this.planOutputNames(Object.keys(row), collisionHandling)
@@ -90,7 +96,7 @@ export class PostgreSerializer extends DatabaseSerializer {
       collisionHandling
     );
     return rows.map((row) =>
-      PostgreSerializer.isRowObject(row)
+      PostgresSerializer.isRowObject(row)
         ? this.renameRow(row, outputNames)
         : row
     );
@@ -209,7 +215,7 @@ export class PostgreSerializer extends DatabaseSerializer {
       this.unregisterSerializer(options.serializerType);
     }
     const dbTypeClasses =
-      PostgreSerializer.OBJECT_TYPE_CAST[options.serializerType];
+      PostgresSerializer.OBJECT_TYPE_CAST[options.serializerType];
     this.registerSerializer(options);
     this.registerTypeParser(options.serializerType);
     this.logger.log(
@@ -228,12 +234,12 @@ export class PostgreSerializer extends DatabaseSerializer {
   ): void {
     if (this.hasSerializer(serializerType))
       this.unregisterSerializer(serializerType);
-    for (const dbTypeClass of PostgreSerializer.OBJECT_TYPE_CAST[
+    for (const dbTypeClass of PostgresSerializer.OBJECT_TYPE_CAST[
       serializerType
     ]) {
       const replacementType = this.registeredSerializerTypes.find(
         (registeredType) =>
-          PostgreSerializer.OBJECT_TYPE_CAST[registeredType].includes(
+          PostgresSerializer.OBJECT_TYPE_CAST[registeredType].includes(
             dbTypeClass
           )
       );
@@ -266,7 +272,7 @@ export class PostgreSerializer extends DatabaseSerializer {
   }
 
   private registerTypeParser(serializerType: TSerializerType): void {
-    for (const dbTypeClass of PostgreSerializer.OBJECT_TYPE_CAST[
+    for (const dbTypeClass of PostgresSerializer.OBJECT_TYPE_CAST[
       serializerType
     ]) {
       this.typeOverrides.setTypeParser(dbTypeClass, (value: string) =>

@@ -6,10 +6,6 @@ import { ServerError } from '../../utils/server-error.js';
 
 import { ProcedureMetadataNormalizer } from './procedure-metadata-normalizer.js';
 
-import type {
-  IAdapterNotificationCapability,
-  IAdapterSerializerCapability,
-} from './adapter-capabilities.js';
 import type { IProcedureMetadataOptions } from '../../interfaces/procedure-metadata-normalizer.interfaces.js';
 import type { EntityManager } from '../../typeorm/entity-manager/EntityManager.js';
 import type {
@@ -37,6 +33,10 @@ import type {
   IProcedureResult,
   ISqlBindingsObjectReturn,
 } from '../../types/utility.types.js';
+import type {
+  IAdapterNotificationCapability,
+  IAdapterSerializerCapability,
+} from './adapter-capabilities.js';
 
 export abstract class DatabaseAdapter<
   TSerializerClass extends IAdapterSerializerCapability,
@@ -410,7 +410,7 @@ export abstract class DatabaseAdapter<
    */
   private createSpreadRawSqlPlaceholderError(placeholder: string): ServerError {
     return new ServerError(
-      `Raw SQL placeholder ${placeholder} expands an array, which raw SQL does not support; bind the array to one placeholder instead, for example \`= ANY(:IDS)\` on PostgreSQL`
+      `Raw SQL placeholder ${placeholder} expands an array, which raw SQL does not support; bind the array to one placeholder instead, for example = ANY(:IDS) on PostgreSQL`
     );
   }
 

@@ -1,4 +1,3 @@
-import type { ProcedureListBase } from './procedure-list-base.js';
 import type { TAdapterUtilsClassTypes } from '../types/adapter.types.js';
 import type { TDbConfig } from '../types/config.types.js';
 import type { ILoggerModule } from '../types/logger.types.js';
@@ -7,6 +6,7 @@ import type {
   IOracleOptionsNotify,
   TNotifyPackageCallback,
 } from '../types/notification.types.js';
+import type { ProcedureListBase } from './procedure-list-base.js';
 
 export class NotifyBase {
   private readonly activeRefreshes = new Set<Promise<void>>();

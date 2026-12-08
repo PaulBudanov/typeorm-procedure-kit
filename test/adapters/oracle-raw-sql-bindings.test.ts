@@ -546,7 +546,7 @@ describe('OracleAdapter raw SQL spread placeholders', (): void => {
 
     expect(error).toBeInstanceOf(ServerError);
     expect((error as ServerError).message).toBe(
-      'Raw SQL placeholder :...ids expands an array, which raw SQL does not support; bind the array to one placeholder instead, for example `= ANY(:IDS)` on PostgreSQL'
+      'Raw SQL placeholder :...ids expands an array, which raw SQL does not support; bind the array to one placeholder instead, for example = ANY(:IDS) on PostgreSQL'
     );
   });
 
@@ -561,7 +561,7 @@ describe('OracleAdapter raw SQL spread placeholders', (): void => {
 
     expect(error).toBeInstanceOf(ServerError);
     expect((error as ServerError).message).toBe(
-      'Raw SQL placeholder :...IDS expands an array, which raw SQL does not support; bind the array to one placeholder instead, for example `= ANY(:IDS)` on PostgreSQL'
+      'Raw SQL placeholder :...IDS expands an array, which raw SQL does not support; bind the array to one placeholder instead, for example = ANY(:IDS) on PostgreSQL'
     );
   });
 
@@ -569,7 +569,7 @@ describe('OracleAdapter raw SQL spread placeholders', (): void => {
     const adapter = createOracleAdapter();
     const sql = 'SELECT * FROM t WHERE id IN (:...ids)';
     const expectedMessage =
-      'Raw SQL placeholder :...ids expands an array, which raw SQL does not support; bind the array to one placeholder instead, for example `= ANY(:IDS)` on PostgreSQL';
+      'Raw SQL placeholder :...ids expands an array, which raw SQL does not support; bind the array to one placeholder instead, for example = ANY(:IDS) on PostgreSQL';
 
     const errors = [
       captureError(() => adapter.makeSqlBindings(sql)),

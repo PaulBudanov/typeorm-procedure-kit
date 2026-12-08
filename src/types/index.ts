@@ -32,7 +32,7 @@ export type {
 export type {
   ICreateNotify,
   INotifyPackageCallbackOracle,
-  INotifyPackageCallbackPostgre,
+  INotifyPackageCallbackPostgres,
   IOracleNotifyMsg,
   IOracleOptionsNotify,
   TNotifyCallbackGeneric,
@@ -41,7 +41,7 @@ export type {
   INotifyRetryOptions,
   INotifyRestoreOptions,
   IOracleNotifyRestoreSettings,
-  IPostgreNotifyRestoreSettings,
+  IPostgresNotifyRestoreSettings,
 } from './notification.types.js';
 
 // Serializer

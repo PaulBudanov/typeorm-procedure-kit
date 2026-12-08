@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { PostgreAdapter } from '../../src/adapters/postgres/postgre-adapter.js';
+import { PostgresAdapter } from '../../src/adapters/postgres/postgres-adapter.js';
 import { SHUTDOWN_SIGNALS } from '../../src/consts/shutdown.consts.js';
 import { TypeOrmProcedureKit } from '../../src/core/index.js';
 import { NotifyBase } from '../../src/core/notify-base.js';
@@ -94,7 +94,7 @@ function createKitWithRealBindings(): {
   execute: ReturnType<typeof vi.fn>;
   executeProcedure: ReturnType<typeof vi.fn>;
 } {
-  const adapter = new PostgreAdapter(
+  const adapter = new PostgresAdapter(
     { options: { replication: { master: {} } } } as never,
     createLogger(),
     {
@@ -243,7 +243,7 @@ describe('TypeOrmProcedureKit', (): void => {
     // A real adapter rather than a mock: the read-only guarantee and the argument checks live in
     // DatabaseSerializer, so a mock handing over an arbitrary Map would only test the mock. The kit
     // goes through its own initDatabase() and initMainClasses(); only the connection is stubbed.
-    const adapter = new PostgreAdapter(
+    const adapter = new PostgresAdapter(
       { options: { replication: { master: {} } } } as never,
       createLogger(),
       {

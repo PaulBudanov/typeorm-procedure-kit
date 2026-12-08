@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { DatabaseNotify } from '../../src/adapters/abstract/database-notify.js';
 import { OracleNotify } from '../../src/adapters/oracle/oracle-notify.js';
-import { PostgreNotify } from '../../src/adapters/postgres/postgre-notify.js';
+import { PostgresNotify } from '../../src/adapters/postgres/postgres-notify.js';
 import { createLogger } from '../support/helpers.js';
 
 import type { ILoggerModule } from '../../src/types/logger.types.js';
@@ -230,7 +230,7 @@ describe('notification close lifecycle', (): void => {
       registerConnectionErrorHandler: vi.fn(),
       ...createConnectionHelper(calls),
     };
-    const notify = new PostgreNotify(connection as never, createLogger());
+    const notify = new PostgresNotify(connection as never, createLogger());
     notify.getNotificationPool().set('channel_name', client as never);
 
     await notify.unlistenNotify('channel_name');
@@ -319,7 +319,7 @@ describe('notification close lifecycle', (): void => {
         isSingleConnectionHealthy: vi.fn(() => Promise.resolve(true)),
         closeSingleConnection: vi.fn(() => neverSettles<void>()),
       };
-      const notify = new PostgreNotify(connection as never, logger);
+      const notify = new PostgresNotify(connection as never, logger);
       notify.getNotificationPool().set('channel_name', client as never);
 
       let isDestroySettled = false;

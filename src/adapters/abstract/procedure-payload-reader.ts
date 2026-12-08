@@ -62,12 +62,12 @@ function assertNotCollectionPayload(
 ): void {
   if (payload instanceof Map) {
     throw new ServerError(
-      `${vendorName} procedure payload is a Map, whose entries are not read as argument keys; pass a plain object, for example \`Object.fromEntries(map)\``
+      `${vendorName} procedure payload is a Map, whose entries are not read as argument keys; pass a plain object, for example Object.fromEntries(map)`
     );
   }
   if (payload instanceof Set) {
     throw new ServerError(
-      `${vendorName} procedure payload is a Set, whose values are not read as arguments; pass a plain object, or an array to bind by position, for example \`Array.from(set)\``
+      `${vendorName} procedure payload is a Set, whose values are not read as arguments; pass a plain object, or an array to bind by position, for example Array.from(set)`
     );
   }
 }

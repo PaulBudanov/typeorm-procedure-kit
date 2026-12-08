@@ -2,7 +2,7 @@ import oracledb from 'oracledb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { OracleAdapter } from '../../src/adapters/oracle/oracle-adapter.js';
-import { PostgreAdapter } from '../../src/adapters/postgres/postgre-adapter.js';
+import { PostgresAdapter } from '../../src/adapters/postgres/postgres-adapter.js';
 import { createLogger } from '../support/helpers.js';
 
 import type { ITestLogger } from '../support/helpers.js';
@@ -23,8 +23,8 @@ function createOracleAdapter(logger: ITestLogger): OracleAdapter {
   );
 }
 
-function createPostgreAdapter(logger: ITestLogger): PostgreAdapter {
-  return new PostgreAdapter(
+function createPostgresAdapter(logger: ITestLogger): PostgresAdapter {
+  return new PostgresAdapter(
     { options: { replication: { master: {} } } } as never,
     logger,
     handlerOptions
@@ -51,7 +51,7 @@ describe('database adapter change notifications', (): void => {
 
   it('reads PostgreSQL package names with the PostgreSQL notifier', (): void => {
     const logger = createLogger();
-    const adapter = createPostgreAdapter(logger);
+    const adapter = createPostgresAdapter(logger);
 
     expect(
       adapter.readPackageChangeNotification({
@@ -82,7 +82,7 @@ describe('database adapter change notifications', (): void => {
   );
 
   it('reports PostgreSQL change notifications as supported', (): void => {
-    const adapter = createPostgreAdapter(createLogger());
+    const adapter = createPostgresAdapter(createLogger());
 
     expect(adapter.isChangeNotificationSupported()).toBe(true);
   });

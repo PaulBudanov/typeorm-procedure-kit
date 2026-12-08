@@ -2,7 +2,7 @@ import { types as pgTypes } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
 import { OracleAdapter } from '../../src/adapters/oracle/oracle-adapter.js';
-import { PostgreAdapter } from '../../src/adapters/postgres/postgre-adapter.js';
+import { PostgresAdapter } from '../../src/adapters/postgres/postgres-adapter.js';
 import { ServerError } from '../../src/utils/server-error.js';
 import { createLogger } from '../support/helpers.js';
 
@@ -77,7 +77,7 @@ const profileCompositeType = {
   ],
 } satisfies IProcedureStructuredType;
 
-const postgreProcedures = {
+const postgresProcedures = {
   scalar: [
     { argumentName: 'p_flag', argumentType: 'int4', order: 1, mode: 'IN' },
   ],
@@ -113,7 +113,7 @@ const VENDOR_CASES: ReadonlyArray<IVendorCase> = [
   {
     vendorName: 'PostgreSQL',
     bind: (processName, payload): IBindingsObjectReturn =>
-      new PostgreAdapter(
+      new PostgresAdapter(
         { options: { replication: { master: {} } } } as never,
         createLogger(),
         {
@@ -122,7 +122,7 @@ const VENDOR_CASES: ReadonlyArray<IVendorCase> = [
             transformColumnName: (value: string): string => value,
           },
         }
-      ).makeBindings('pkg', processName, postgreProcedures, payload),
+      ).makeBindings('pkg', processName, postgresProcedures, payload),
   },
 ];
 
@@ -138,8 +138,8 @@ function thrownBy(bind: () => unknown): unknown {
 describe.each(VENDOR_CASES)(
   '$vendorName procedure payload collections',
   ({ vendorName, bind }): void => {
-    const mapMessage = `${vendorName} procedure payload is a Map, whose entries are not read as argument keys; pass a plain object, for example \`Object.fromEntries(map)\``;
-    const setMessage = `${vendorName} procedure payload is a Set, whose values are not read as arguments; pass a plain object, or an array to bind by position, for example \`Array.from(set)\``;
+    const mapMessage = `${vendorName} procedure payload is a Map, whose entries are not read as argument keys; pass a plain object, for example Object.fromEntries(map)`;
+    const setMessage = `${vendorName} procedure payload is a Set, whose values are not read as arguments; pass a plain object, or an array to bind by position, for example Array.from(set)`;
 
     it('rejects a Map payload for a scalar argument', (): void => {
       const error = thrownBy(() => bind('scalar', new Map([['flag', 5]])));

@@ -1,4 +1,6 @@
-import { StringDecoder } from 'string_decoder';
+import { Readable } from 'node:stream';
+import { finished } from 'node:stream/promises';
+import { StringDecoder } from 'node:string_decoder';
 
 import oracledb from 'oracledb';
 
@@ -129,7 +131,7 @@ export class OracleProcedureResultMaterializer {
       }
     } finally {
       await this.closePendingResultSets(pendingResultSets);
-      this.destroyPendingLobs(pendingLobs);
+      await this.destroyPendingLobs(pendingLobs);
     }
     return { rows, outBinds: outBinds as TOut };
   }
@@ -208,6 +210,10 @@ export class OracleProcedureResultMaterializer {
       : Object.values(row as Record<string, unknown>);
   }
 
+  /**
+   * Attempts to close each unread cursor, preserving the original operation error.
+   * @param resultSets - cursors whose cleanup has not completed.
+   */
   private async closePendingResultSets<T>(
     resultSets: ReadonlySet<oracledb.ResultSet<T>>
   ): Promise<void> {
@@ -215,30 +221,89 @@ export class OracleProcedureResultMaterializer {
       try {
         await resultSet.close();
       } catch (error: unknown) {
-        this.logger.warn(
-          `Failed to close Oracle result set: ${
-            error instanceof Error ? error.message : String(error)
-          }`
-        );
+        this.logCleanupFailure('Failed to close Oracle result set', error);
       }
     }
   }
 
-  private destroyPendingLobs(lobs: ReadonlySet<oracledb.Lob>): void {
+  /** Waits for each remaining LOB handle to close before releasing the connection. */
+  private async destroyPendingLobs(
+    lobs: ReadonlySet<oracledb.Lob>
+  ): Promise<void> {
     for (const lob of lobs) {
-      this.destroyLob(lob);
+      if (!lob.closed) await this.discardLob(lob);
     }
   }
 
-  private destroyLob(lob: oracledb.Lob): void {
+  /**
+   * Discards a LOB after an earlier failure or when its contents are unused.
+   * @param lob - a handle whose reads have stopped or never started.
+   * @param primary - a read error to preserve without logging it twice.
+   */
+  private async discardLob(
+    lob: oracledb.Lob,
+    primary?: { error: unknown }
+  ): Promise<void> {
     try {
-      if (!lob.destroyed) lob.destroy();
+      await this.destroyLob(lob);
     } catch (error: unknown) {
+      if (!primary || error !== primary.error)
+        this.logCleanupFailure('Failed to destroy Oracle LOB', error);
+    }
+  }
+
+  /**
+   * Destroys a LOB and waits for the driver's asynchronous native close.
+   * @param lob - a handle whose reads have finished or stopped.
+   * @throws The native close error when cleanup fails.
+   */
+  private async destroyLob(
+    lob: Pick<oracledb.Lob, 'destroy' | 'destroyed'>
+  ): Promise<void> {
+    if (lob instanceof Readable) {
+      if (!lob.closed) {
+        const closeFailure = await new Promise<{ error: unknown } | undefined>(
+          (resolve) => {
+            let failure: { error: unknown } | undefined;
+            const onError = (error: unknown): void => {
+              failure ??= { error };
+            };
+            const onClose = (): void => {
+              lob.off('error', onError);
+              resolve(failure);
+            };
+
+            lob.on('error', onError);
+            lob.once('close', onClose);
+            try {
+              if (!lob.destroyed) lob.destroy();
+            } catch (error: unknown) {
+              lob.off('close', onClose);
+              onError(error);
+              onClose();
+            }
+          }
+        );
+        if (closeFailure) throw closeFailure.error;
+      }
+      if (lob.errored) throw lob.errored;
+    } else if (!lob.destroyed) {
+      lob.destroy();
+    }
+  }
+
+  /**
+   * Reports a close error without letting diagnostics interrupt further cleanup.
+   * @param message - context for the cleanup failure.
+   * @param error - failure from the driver's resource cleanup.
+   */
+  private logCleanupFailure(message: string, error: unknown): void {
+    try {
       this.logger.warn(
-        `Failed to destroy Oracle LOB: ${
-          error instanceof Error ? error.message : String(error)
-        }`
+        `${message}: ${error instanceof Error ? error.message : String(error)}`
       );
+    } catch {
+      // Cleanup diagnostics are best-effort and must preserve the read failure.
     }
   }
 
@@ -321,9 +386,11 @@ export class OracleProcedureResultMaterializer {
     if (row === null || typeof row !== 'object') return row;
     if (metadata.length === 0) {
       if (Array.isArray(row)) {
-        return (await Promise.all(
-          row.map((value) => this.materializeLobValue(value))
-        )) as T;
+        const values: Array<unknown> = [];
+        for (const value of row) {
+          values.push(await this.materializeLobValue(value));
+        }
+        return values as T;
       }
       const passthrough: Record<string, unknown> = {};
       for (const [name, value] of Object.entries(
@@ -378,20 +445,65 @@ export class OracleProcedureResultMaterializer {
    * @returns a string for a CLOB, a Buffer for a BLOB, anything else as is.
    * @throws ServerError - when the LOB is larger than
    *   `resourceLimits.maxLobBytes`.
+   * @throws The close error if the read succeeded but native cleanup failed.
    */
   private async materializeLobValue(value: unknown): Promise<unknown> {
     if (!this.isLob(value)) return value;
     const maxLobBytes =
       this.options.resourceLimits?.maxLobBytes ??
       DEFAULT_RESOURCE_LIMITS.maxLobBytes;
+    let materialized: string | Buffer;
     try {
-      return value.type === oracledb.CLOB ||
-        value.type === oracledb.DB_TYPE_CLOB
-        ? await this.drainClob(value, maxLobBytes)
-        : await this.drainBlob(value, maxLobBytes);
-    } finally {
-      this.destroyLob(value);
+      materialized =
+        value.type === oracledb.CLOB || value.type === oracledb.DB_TYPE_CLOB
+          ? await this.drainClob(value, maxLobBytes)
+          : await this.drainBlob(value, maxLobBytes);
+    } catch (error: unknown) {
+      await this.discardLob(value, { error });
+      throw error;
     }
+    await this.destroyLob(value);
+    return materialized;
+  }
+
+  /**
+   * Stops a fresh driver stream during the chunk event that exceeds the limit.
+   * The driver pushes each chunk after the native read resolves. An async
+   * iterator can request the next chunk before checking the current chunk,
+   * leaving a native read in flight when the stream is destroyed.
+   * @param lob - an unconsumed CLOB or BLOB handle.
+   * @param consumeChunk - synchronously processes each delivered chunk.
+   */
+  private async readLobChunks(
+    lob: AsyncIterable<unknown>,
+    consumeChunk: (chunk: unknown) => void
+  ): Promise<void> {
+    if (!(lob instanceof Readable)) {
+      for await (const chunk of lob) consumeChunk(chunk);
+      return;
+    }
+
+    let failure: { error: unknown } | undefined;
+    const completion = finished(lob, { writable: false, cleanup: true });
+    const onData = (chunk: unknown): void => {
+      try {
+        consumeChunk(chunk);
+      } catch (error: unknown) {
+        failure = { error };
+        lob.destroy();
+      }
+    };
+    lob.on('data', onData);
+    try {
+      await completion;
+    } catch (error: unknown) {
+      if (!failure) throw error;
+      // The abort may report premature close. The caller awaits native
+      // cleanup and preserves the original processing failure.
+    } finally {
+      lob.off('data', onData);
+    }
+    if (failure) throw failure.error;
   }
 
   /**
@@ -426,7 +538,7 @@ export class OracleProcedureResultMaterializer {
     const parts: Array<string> = [];
     let totalBytes = 0;
     let hasTrailingHighSurrogate = false;
-    for await (const rawChunk of lob as AsyncIterable<unknown>) {
+    await this.readLobChunks(lob, (rawChunk) => {
       if (Buffer.isBuffer(rawChunk)) {
         totalBytes += rawChunk.byteLength;
         parts.push(decoder.write(rawChunk));
@@ -450,7 +562,7 @@ export class OracleProcedureResultMaterializer {
         }
       }
       this.assertLobWithinLimit(totalBytes, maxLobBytes);
-    }
+    });
     parts.push(decoder.end());
     return parts.join('').replace(LONE_SURROGATE_PATTERN, '\uFFFD');
   }
@@ -468,7 +580,7 @@ export class OracleProcedureResultMaterializer {
   ): Promise<Buffer> {
     const chunks: Array<Buffer> = [];
     let totalBytes = 0;
-    for await (const rawChunk of lob as AsyncIterable<unknown>) {
+    await this.readLobChunks(lob, (rawChunk) => {
       const chunk = Buffer.isBuffer(rawChunk)
         ? rawChunk
         : Buffer.from(
@@ -477,7 +589,7 @@ export class OracleProcedureResultMaterializer {
       totalBytes += chunk.byteLength;
       this.assertLobWithinLimit(totalBytes, maxLobBytes);
       chunks.push(chunk);
-    }
+    });
     return Buffer.concat(chunks);
   }
 

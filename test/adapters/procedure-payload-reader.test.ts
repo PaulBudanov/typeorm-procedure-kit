@@ -8,7 +8,7 @@ import type { TProcedurePayload } from '../../src/types/procedure.types.js';
 /**
  * The payload reader shared by the Oracle and PostgreSQL bindings, called
  * directly. The vendor cases driven through each adapter's `makeBindings` live
- * in `oracle-payload-reader.test.ts` and `postgre-payload-reader.test.ts`; this
+ * in `oracle-payload-reader.test.ts` and `postgres-payload-reader.test.ts`; this
  * file pins the module itself, once per vendor name it accepts.
  */
 
@@ -45,11 +45,11 @@ function inheritedMessage(
 }
 
 function mapPayloadMessage(vendorName: TVendorName): string {
-  return `${vendorName} procedure payload is a Map, whose entries are not read as argument keys; pass a plain object, for example \`Object.fromEntries(map)\``;
+  return `${vendorName} procedure payload is a Map, whose entries are not read as argument keys; pass a plain object, for example Object.fromEntries(map)`;
 }
 
 function setPayloadMessage(vendorName: TVendorName): string {
-  return `${vendorName} procedure payload is a Set, whose values are not read as arguments; pass a plain object, or an array to bind by position, for example \`Array.from(set)\``;
+  return `${vendorName} procedure payload is a Set, whose values are not read as arguments; pass a plain object, or an array to bind by position, for example Array.from(set)`;
 }
 
 describe.each(VENDOR_NAMES)(
