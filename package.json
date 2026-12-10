@@ -1,6 +1,6 @@
 {
   "name": "typeorm-procedure-kit",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "packageManager": "npm@11.19.0",
   "description": "Call stored procedures in Oracle PL/SQL packages and PostgreSQL schemas by name from Node.js/TypeScript: REF CURSOR rows, OUT binds, LISTEN/NOTIFY, Oracle Thick CQN, NestJS module, bundled TypeORM 0.3 fork",
   "type": "module",

@@ -1,5 +1,78 @@
 # Changelog
 
+## [4.0.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v3.0.0...v4.0.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* The v4 release enforces stricter procedure payload and raw SQL binding contracts, changes result and error handling, requires Thick mode for Oracle CQN, and renames two PostgreSQL types while removing legacy root exports. See docs/MIGRATION_V4.md for upgrade steps.
+* **core:** the seven promise-returning facade methods reject instead of throwing synchronously. Before initDatabase(), callSqlTransaction() and the databaseAdapter getter report "TypeOrmProcedureKit is not initialized" instead of "Database adapter is not initialized".
+* **adapters:** a raw SQL spread placeholder such as :...ids throws a ServerError instead of binding the array as one value on PostgreSQL or failing in the database on Oracle.
+* **bindings:** a Map or Set procedure payload throws a ServerError instead of binding NULL to every argument.
+* **notify:** IDatabaseAdapterContract and IAdapterNotificationCapability gain readPackageChangeNotification() and isChangeNotificationSupported(); custom implementations must add them. makeNotify() on Oracle in Thin mode rejects with a ServerError instead of the driver's NJS-089 error.
+* **oracle:** the kit no longer changes oracledb.outFormat. Application code that relied on rows as objects after the kit started must pass
+* **oracle:** with a BINARY serializer registered on Oracle, fetched RAW and BLOB columns and RAW/BLOB OUT values are returned through the strategy instead of as a raw Buffer (BLOB columns used to make the query fail).
+* **adapters:** raw SQL params with two keys that differ only in letter case now throw when a placeholder reads them, instead of binding the last.
+* **adapters:** a raw SQL placeholder with no value in params throws a ServerError instead of binding NULL, including a key set to undefined — write value ?? null for an optional filter. Mixed-case placeholders are now bound, so a colon directly followed by a name is always a placeholder: write tags[1: n] for a PostgreSQL array slice bounded by a column and JSON_OBJECT('id' : id) on Oracle.
+* **core:** ServerError.unsafeGetContextAs() is removed; read the public error.errorContext field instead.
+* **bindings:** a payload whose prototype chain (other than Object.prototype) defines an argument name or its p_-stripped alias now throws at bind time instead of binding NULL. An own key next to an inherited alias for the same argument also throws.
+* **serializers:** a PostgreSQL result with two columns of one name throws, including SELECT 1, 2 and SELECT * across a join with shared names. deleteSerializer() throws for a type outside the union instead of doing nothing. setSerializer() rejects a non-function strategy at registration.
+* **notify:** envelope-shaped notification payloads and rows reach the callback instead of being turned into an error. PostgreSQL package-change notifications refresh metadata for any event naming a configured package, not only CREATE and DROP. The Oracle restore warning text changed.
+* **bindings:** a payload supplying both `x` and `p_x` for one argument now throws on Oracle for every argument and on PostgreSQL for scalar and cursor arguments too. Values inherited from a prototype no longer count as supplied. PostgreSQL composite keys set to undefined no longer count as a conflict.
+* **oracle:** Oracle REF CURSOR columns whose names are not idempotent under the configured case strategy change shape (A_B_C now yields aBC, as a plain query already did, not aBc). Scalar OUT binds of type BOOLEAN, CHAR, NCHAR, VARCHAR, VARCHAR2, NVARCHAR2, JSON, RAW and XMLTYPE now reach a registered serializer and return what it produces.
+* **core:** a result whose first row is an error envelope now throws even when more rows follow; pass executionOptions.errorEnvelopeKeys with an empty array to opt a statement out. QueryTimer no longer logs from its constructor — a direct consumer of that class must call start().
+* **notify:** retryDelayMs and retryAfterMaxDelayMs below 100 ms are rejected with a RangeError when the subscription is registered. Values of 0..99 previously registered and produced a delay-free restore loop.
+* **notify:** PostgreSQL now stops a channel's health check before draining its callback queue rather than after, and clears restore state as part of the close. Both bring it in line with Oracle and with the documented contract.
+* **oracle:** OracleAdapter.makeSqlBindings now returns bindings as a Record<string, unknown> keyed by placeholder name rather than a positional array, and ISqlBindingsObjectReturn.bindings is widened accordingly. Callers reading that array directly must read the object.
+* **oracle:** duplicate raw column names, as in SELECT a.ID, b.ID, now raise instead of yielding id and id_1. 8d1e962 introduced this deliberately but labelled itself a patch and left README:608 describing only collisions that appear after case conversion. The README and its three translations now cover both cases.
+* AsyncUtils, TypeGuards, QueueManager and EventBusService are no longer exported from typeorm-procedure-kit, along with the IEventBusService, TEventBusListener, TQueueType, TMapKey and ICollectionStrategy types. None had an internal caller; consumers importing them must inline their own equivalents.
+
+### Features
+
+* complete the 4.0 release candidate ([ecc2b8f](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/ecc2b8f10b2258ec58dcaaf43c2c2574bea0b5c9))
+
+
+### Bug Fixes
+
+* **adapters:** bind an undefined raw SQL value as NULL and log every bound placeholder ([6e92ee1](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/6e92ee1688e2a226c6265e4f88dc5553e4f9abe4))
+* **adapters:** reject duplicate result columns only inside a kit call ([6a76cf8](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/6a76cf8adaa9f4547a01361ca8f2e9786527f6ec))
+* **adapters:** reject raw SQL params that differ only in letter case ([e960564](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/e9605645a9453348f20996da1bc18e0f2e54de85))
+* **adapters:** reject spread placeholders in raw SQL ([875ae3b](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/875ae3b28f2dccc003977a378dbbb0ce6e80fcc3))
+* **adapters:** throw for a raw SQL placeholder without a value, and match placeholders case-insensitively ([1013920](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/10139202358c55560237a1471bbe55136b339fc8))
+* **bindings:** log each value under its own argument and read payloads by own keys ([710390e](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/710390e4404d1f6963d099d0ce0bb6c312821a05))
+* **bindings:** refuse a payload key inherited from a caller-defined prototype ([ceb82af](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/ceb82afd55887838ff82f8b93a4eb9b4ba961b6c))
+* **bindings:** reject a Map or Set procedure payload ([f64590a](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/f64590a25dd4f1a0cf8739ee277c247b46a9cd00))
+* **config:** keep the default for a resource limit set to undefined ([47340ec](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/47340ec4293adeb3935c94a5313a386e936da706))
+* **core:** detect the error envelope past the first row and log a start that happened ([c1d4a33](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/c1d4a33266a775bce8a685ff4bc22bb02e816d9a))
+* **core:** read the first row as an error envelope only when its shape differs ([174a4e9](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/174a4e9b9a2e087c4e9e12a4e98839b857189ff2))
+* **core:** reject an unknown database type where it is detected ([2c9bd21](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/2c9bd2184be0f463e8d053a62a7b38250865d165))
+* **core:** report a row count only when the result is a rowset ([104a6b6](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/104a6b6f55b7a950a01a3bb6522068965d639884))
+* **core:** report facade errors by rejecting the returned promise ([42a4ba6](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/42a4ba6b98b85477a47d79d4f103ec17708331a5))
+* **notify,tracker:** release shutdown bookkeeping and let the key cache evict ([1915168](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/19151688ecc15cea287c133a2c136ced08eedee2))
+* **notify:** bound the shutdown unsubscribe and unify the close order ([d6bac74](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/d6bac745b999b04c985647ee8afc32c107bf817d))
+* **notify:** floor the restore delays and surface failed shutdown tasks ([cacfbda](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/cacfbda3dea493f30c4f44901ca32d4fb64a7da5))
+* **notify:** keep the 100 ms floor for retryAfterMaxDelayMs only ([c522bc4](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/c522bc4d154802ece76a127c972611d3bd2bf9bf))
+* **notify:** read notification payloads in the adapters and reject CQN in Thin mode ([09fa2f8](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/09fa2f86581cc9fa21beca52edaef93e7c865bc5))
+* **notify:** require the connection helper and make the unsubscribe abstract ([ae935a4](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/ae935a49c6c6e2f938d8b54c7eb9b5d66cff044f))
+* **notify:** treat notification payloads as data and keep restored subscriptions reachable ([80b665d](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/80b665daf9d59b35531707a380bc2ab0124e69d3))
+* **oracle:** accept the same scalar types as arguments and as RECORD fields ([28c381f](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/28c381f58d33c3910e2968fb937660f0c8fa0e6e))
+* **oracle:** bind a repeated named parameter once in raw SQL ([ad7996f](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/ad7996ff9f70d4fc257f2f0a678f5bc160dc1fc2))
+* **oracle:** bind raw SQL parameters by name instead of by position ([4c31ea6](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/4c31ea6bab4607db7cc061dfaa93a9311feed0ac))
+* **oracle:** keep surrogate pairs whole when a CLOB is read in chunks ([2515293](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/2515293260ce73f204b7c053633cc3dab9796d6f))
+* **oracle:** make the BINARY serializer read BLOB as a Buffer, and match PL/SQL BOOLEAN ([1438357](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/14383575defb7869219cccb2c133faa5099bf305))
+* **oracle:** make the rowset collision guard correct in thick mode ([778427e](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/778427eda57283c853b40e5ec24dc9b32f82d929))
+* **oracle:** reject colliding column names on the direct-query path too ([8d1e962](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/8d1e962381fbf2657879814cc3d6c34c692623aa))
+* **oracle:** reject cursor column names that collide after case conversion ([890b06f](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/890b06fb87f735236c346fc667c83b8c209da5d1))
+* **oracle:** stop redoing what the fetch handler already did, and serialize every scalar OUT ([1de2c2c](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/1de2c2cd83e0980766dc96e8ed611695add78019))
+* **oracle:** stop setting the global oracledb.outFormat ([39f4a32](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/39f4a328e38b1ee77524a389f83b3a173f878af5))
+* **serializers:** validate serializer types once and reject duplicate PostgreSQL columns ([67f641d](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/67f641d674d4ab2331071bb185ac46e1f9b718f4))
+
+
+### Code Refactoring
+
+* **core:** drop the serializer middle layer and the per-component guards ([a90ca68](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/a90ca68ef51f74b7e317466a6c9ed91e2d0c7b7b))
+* drop four unused utilities from the public surface ([e60910f](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/e60910f0187e80282f49079327640db038c74849))
+
 ## [Unreleased]
 
 ### Breaking changes
