@@ -2,34 +2,54 @@
   "name": "typeorm-procedure-kit",
   "version": "3.0.0",
   "packageManager": "npm@11.19.0",
-  "description": "Enterprise TypeORM toolkit for Oracle and PostgreSQL with strongly-typed repositories, stored procedures, multi-database entity inheritance, raw SQL orchestration, notifications, and an enhanced bundled TypeORM runtime",
+  "description": "Call stored procedures in Oracle PL/SQL packages and PostgreSQL schemas by name from Node.js/TypeScript: REF CURSOR rows, OUT binds, LISTEN/NOTIFY, Oracle Thick CQN, NestJS module, bundled TypeORM 0.3 fork",
   "type": "module",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
   "types": "./dist/types/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/types/index.d.ts",
-      "import": "./dist/esm/index.js",
-      "require": "./dist/cjs/index.js",
+      "import": {
+        "types": "./dist/types/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      },
       "default": "./dist/esm/index.js"
     },
     "./nestjs": {
-      "types": "./dist/types/nest/index.d.ts",
-      "import": "./dist/esm/nest/index.js",
-      "require": "./dist/cjs/nest/index.js",
+      "import": {
+        "types": "./dist/types/nest/index.d.ts",
+        "default": "./dist/esm/nest/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/nest/index.d.ts",
+        "default": "./dist/cjs/nest/index.js"
+      },
       "default": "./dist/esm/nest/index.js"
     },
     "./typeorm": {
-      "types": "./dist/types/typeorm/index.d.ts",
-      "import": "./dist/esm/typeorm/index.js",
-      "require": "./dist/cjs/typeorm/index.js",
+      "import": {
+        "types": "./dist/types/typeorm/index.d.ts",
+        "default": "./dist/esm/typeorm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/typeorm/index.d.ts",
+        "default": "./dist/cjs/typeorm/index.js"
+      },
       "default": "./dist/esm/typeorm/index.js"
     },
     "./typeorm-extend": {
-      "types": "./dist/types/typeorm-extend/index.d.ts",
-      "import": "./dist/esm/typeorm-extend/index.js",
-      "require": "./dist/cjs/typeorm-extend/index.js",
+      "import": {
+        "types": "./dist/types/typeorm-extend/index.d.ts",
+        "default": "./dist/esm/typeorm-extend/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/typeorm-extend/index.d.ts",
+        "default": "./dist/cjs/typeorm-extend/index.js"
+      },
       "default": "./dist/esm/typeorm-extend/index.js"
     },
     "./package.json": "./package.json"
@@ -39,8 +59,9 @@
     "!dist/**/*tsbuildinfo*",
     "!dist/**/*.map",
     "package.json",
-    "docs",
+    "docs/*.md",
     "CHANGELOG.md",
+    "CONTRIBUTING.md",
     "LICENSE.md",
     "README.md",
     "THIRD_PARTY_NOTICES.md"
@@ -49,7 +70,7 @@
     "build": "npm run clean && npm run lint && npm run build:esm && npm run build:cjs && npm run check:dist",
     "build:esm": "tsc -p tsconfig.esm.json",
     "build:cjs": "tsc -p tsconfig.cjs.json && node -e \"require('node:fs').writeFileSync('dist/cjs/package.json', '{\\\"type\\\":\\\"commonjs\\\"}\\n')\"",
-    "benchmark:postgre-materialization": "npm run build:esm && node scripts/benchmark-postgre-materialization.mjs",
+    "benchmark:postgres-materialization": "npm run build:esm && node scripts/benchmark-postgres-materialization.mjs",
     "clean": "node -e \"const fs = require('node:fs'); for (const path of ['dist', '.cache/typescript']) fs.rmSync(path, { recursive: true, force: true })\"",
     "check": "npm run typecheck && npm run typecheck:test && npm run lint && npm run test && npm run check:runtime",
     "check:runtime": "npm run clean && npm run build:esm && npm run build:cjs && npm run check:dist && npm run check:package-consumer",
@@ -76,32 +97,31 @@
     "typecheck": "tsc --noEmit"
   },
   "keywords": [
-    "typeorm",
-    "typeorm-fork",
-    "typeorm-0.3",
-    "typescript",
-    "orm",
+    "oracle",
+    "oracle-database",
+    "oracledb",
+    "node-oracledb",
     "postgresql",
     "postgres",
     "pg",
-    "oracle",
-    "oracledb",
+    "stored-procedure",
     "stored-procedures",
-    "procedure-call",
     "plsql",
-    "raw-sql",
-    "sql-transactions",
-    "database-notifications",
-    "listen-notify",
-    "oracle-cqn",
-    "continuous-query-notification",
+    "pl/sql",
+    "plsql-package",
+    "oracle-package",
+    "ref-cursor",
     "refcursor",
-    "entity-metadata",
-    "query-runner",
-    "data-source",
-    "serializers",
+    "sys-refcursor",
+    "out-parameters",
+    "listen-notify",
+    "cqn",
+    "continuous-query-notification",
     "nestjs",
-    "type-safe"
+    "nestjs-module",
+    "typeorm",
+    "orm",
+    "typescript"
   ],
   "author": "Paul Budanov",
   "license": "MIT",
@@ -125,7 +145,7 @@
     "app-root-path": "^3.1.0",
     "dedent": "^1.7.1",
     "dotenv": "^17.3.1",
-    "glob": "^13.0.3",
+    "glob": "^14.0.6",
     "lodash": "^4.18.1",
     "lru-cache": "^11.2.7",
     "luxon": "^3.7.2",

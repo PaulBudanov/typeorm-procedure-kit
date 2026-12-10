@@ -1,5 +1,6 @@
 import { MetadataUtils } from '../metadata-builder/MetadataUtils.js';
 
+import type { TFunction } from '../../types/utility.types.js';
 import type { CheckMetadataArgs } from './CheckMetadataArgs.js';
 import type { ColumnMetadataArgs } from './ColumnMetadataArgs.js';
 import type { DiscriminatorValueMetadataArgs } from './DiscriminatorValueMetadataArgs.js';
@@ -23,7 +24,6 @@ import type { TransactionEntityMetadataArgs } from './TransactionEntityMetadataA
 import type { TransactionRepositoryMetadataArgs } from './TransactionRepositoryMetadataArgs.js';
 import type { TreeMetadataArgs } from './TreeMetadataArgs.js';
 import type { UniqueMetadataArgs } from './UniqueMetadataArgs.js';
-import type { TFunction } from '../../types/utility.types.js';
 
 /**
  * Storage all metadatas args of all available types: tables, columns, subscribers, relations, etc.

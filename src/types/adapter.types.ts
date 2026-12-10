@@ -1,9 +1,9 @@
 import type { OracleConnection } from '../adapters/oracle/oracle-connection.js';
 import type { OracleNotify } from '../adapters/oracle/oracle-notify.js';
 import type { OracleSerializer } from '../adapters/oracle/oracle-serializer.js';
-import type { PostgreConnection } from '../adapters/postgres/postgre-connection.js';
-import type { PostgreNotify } from '../adapters/postgres/postgre-notify.js';
-import type { PostgreSerializer } from '../adapters/postgres/postgre-serializer.js';
+import type { PostgresConnection } from '../adapters/postgres/postgres-connection.js';
+import type { PostgresNotify } from '../adapters/postgres/postgres-notify.js';
+import type { PostgresSerializer } from '../adapters/postgres/postgres-serializer.js';
 import type {
   IDatabaseAdapterContract,
   IRegisteredFetchHandlerOptions,
@@ -15,11 +15,11 @@ import type { Client, PoolClient } from 'pg';
 
 export type { IDatabaseAdapterContract, IRegisteredFetchHandlerOptions };
 
-export type TSerializerClassTypes = OracleSerializer | PostgreSerializer;
+export type TSerializerClassTypes = OracleSerializer | PostgresSerializer;
 
-export type TNotifyClassTypes = OracleNotify | PostgreNotify;
+export type TNotifyClassTypes = OracleNotify | PostgresNotify;
 
-export type TConnectionClassTypes = OracleConnection | PostgreConnection;
+export type TConnectionClassTypes = OracleConnection | PostgresConnection;
 
 export type TAdapterUtilsClassTypes = IDatabaseAdapterContract;
 

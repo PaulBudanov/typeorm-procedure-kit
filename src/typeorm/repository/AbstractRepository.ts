@@ -2,13 +2,13 @@ import { CustomRepositoryDoesNotHaveEntityError } from '../error/CustomRepositor
 import { CustomRepositoryNotFoundError } from '../error/CustomRepositoryNotFoundError.js';
 import { getMetadataArgsStorage } from '../globals.js';
 
-import type { Repository } from './Repository.js';
-import type { TreeRepository } from './TreeRepository.js';
 import type { EntityTarget } from '../common/EntityTarget.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { ObjectType } from '../common/ObjectType.js';
 import type { EntityManager } from '../entity-manager/EntityManager.js';
 import type { SelectQueryBuilder } from '../query-builder/SelectQueryBuilder.js';
+import type { Repository } from './Repository.js';
+import type { TreeRepository } from './TreeRepository.js';
 
 /**
  * Provides abstract class for custom repositories that do not inherit from original orm Repository.

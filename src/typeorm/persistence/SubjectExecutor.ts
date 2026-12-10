@@ -10,11 +10,11 @@ import { ClosureSubjectExecutor } from './tree/ClosureSubjectExecutor.js';
 import { MaterializedPathSubjectExecutor } from './tree/MaterializedPathSubjectExecutor.js';
 import { NestedSetSubjectExecutor } from './tree/NestedSetSubjectExecutor.js';
 
-import type { Subject } from './Subject.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { QueryRunner } from '../query-runner/QueryRunner.js';
 import type { RemoveOptions } from '../repository/RemoveOptions.js';
 import type { SaveOptions } from '../repository/SaveOptions.js';
+import type { Subject } from './Subject.js';
 
 /**
  * Executes all database operations (inserts, updated, deletes) that must be executed

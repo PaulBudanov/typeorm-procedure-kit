@@ -1,12 +1,10 @@
 import { randomUUID } from 'crypto';
 
-import { DateTime } from 'luxon';
-
 import { safeStringify } from './safe-stringify.js';
 
 export class ServerError<TContext = unknown> extends Error {
   public readonly errorId: string;
-  public readonly timestamp: Date = DateTime.now().toLocal().toJSDate();
+  public readonly timestamp: Date = new Date();
   /**
    * Constructor for ServerError.
    * @param message - The error message.
@@ -67,15 +65,11 @@ export class ServerError<TContext = unknown> extends Error {
   }
 
   /**
-   * Ensures that the given error is a ServerError instance.
-   * If the given error is already a ServerError instance, it is returned as is.
-   * If the given error is a NodeError instance, it is wrapped in a ServerError instance.
-   * If the given error is any other type, it is converted to a string and wrapped in a ServerError instance.
-   * @param error - The error to ensure is a ServerError instance.
-   * @param message - An optional string to use as the error message.
-   * @returns A ServerError instance.
+   * Returns existing ServerError instances and wraps other errors or values.
+   * @param errorObject - Value to wrap, with optional message and error ID overrides.
+   * @returns The existing ServerError or a wrapper that preserves an Error's cause and stack.
    */
-  public static ENSURE_SERVER_ERROR(errorObject: {
+  public static ensure(errorObject: {
     error: unknown;
     message?: string;
     errorId?: string;
@@ -105,11 +99,14 @@ export class ServerError<TContext = unknown> extends Error {
   }
 
   /**
-   * Retrieves the error context type inferred when this error was constructed.
-   * @returns The error context as the given type.
+   * @deprecated Use {@link ServerError.ensure}. This alias will be removed in v5.
+   * @param errorObject - Options forwarded to ServerError.ensure.
+   * @returns The same result as ServerError.ensure.
    */
-  public unsafeGetContextAs(): TContext | undefined {
-    return this.errorContext;
+  public static ENSURE_SERVER_ERROR(
+    errorObject: Parameters<typeof ServerError.ensure>[0]
+  ): ServerError {
+    return ServerError.ensure(errorObject);
   }
 
   /**

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { OracleAdapter } from '../../src/adapters/oracle/oracle-adapter.js';
-import { PostgreAdapter } from '../../src/adapters/postgres/postgre-adapter.js';
+import { PostgresAdapter } from '../../src/adapters/postgres/postgres-adapter.js';
 import { ProcedureListBase } from '../../src/core/procedure-list-base.js';
 import { DataSource } from '../../src/typeorm/data-source/DataSource.js';
 import { ServerError } from '../../src/utils/server-error.js';
@@ -9,7 +9,7 @@ import { createLogger } from '../support/helpers.js';
 
 function createAdapter(
   vendor: 'oracle' | 'postgres'
-): OracleAdapter | PostgreAdapter {
+): OracleAdapter | PostgresAdapter {
   const options = {
     isNeedRegisterDefaultSerializers: false,
     caseStrategy: { transformColumnName: (name: string): string => name },
@@ -19,7 +19,7 @@ function createAdapter(
     dataSource.driver.version = '19.0.0.0.0';
     return new OracleAdapter(dataSource, createLogger(), options);
   }
-  return new PostgreAdapter(
+  return new PostgresAdapter(
     new DataSource({ type: 'postgres' }),
     createLogger(),
     options

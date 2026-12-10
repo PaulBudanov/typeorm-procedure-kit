@@ -12,15 +12,15 @@ import { QueryBuilder } from './QueryBuilder.js';
 import { InsertResult } from './result/InsertResult.js';
 import { ReturningResultsEntityUpdator } from './ReturningResultsEntityUpdator.js';
 
-import type { InsertOrUpdateOptions } from './InsertOrUpdateOptions.js';
-import type { QueryDeepPartialEntity } from './QueryPartialEntity.js';
-import type { WhereClause } from './WhereClause.js';
 import type { TFunction } from '../../types/utility.types.js';
 import type { EntityTarget } from '../common/EntityTarget.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { DataSource } from '../data-source/DataSource.js';
 import type { ColumnMetadata } from '../metadata/ColumnMetadata.js';
 import type { QueryRunner } from '../query-runner/QueryRunner.js';
+import type { InsertOrUpdateOptions } from './InsertOrUpdateOptions.js';
+import type { QueryDeepPartialEntity } from './QueryPartialEntity.js';
+import type { WhereClause } from './WhereClause.js';
 
 /**
  * Allows to build complex sql queries in a fashion way and execute those queries.

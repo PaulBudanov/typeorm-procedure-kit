@@ -26,11 +26,6 @@ import { RelationIdMetadataToAttributeTransformer } from './relation-id/Relation
 import { RelationIdLoader as QueryStrategyRelationIdLoader } from './RelationIdLoader.js';
 import { RawSqlResultsToEntityTransformer } from './transformer/RawSqlResultsToEntityTransformer.js';
 
-import type { Brackets } from './Brackets.js';
-import type { QueryExpressionMap } from './QueryExpressionMap.js';
-import type { SelectQuery } from './SelectQuery.js';
-import type { SelectQueryBuilderOption } from './SelectQueryBuilderOption.js';
-import type { WhereExpressionBuilder } from './WhereExpressionBuilder.js';
 import type { TFunction } from '../../types/utility.types.js';
 import type { QueryResultCacheOptions } from '../cache/cache.types.js';
 import type { EntityTarget } from '../common/EntityTarget.js';
@@ -49,6 +44,11 @@ import type { ColumnMetadata } from '../metadata/ColumnMetadata.js';
 import type { EntityMetadata } from '../metadata/EntityMetadata.js';
 import type { RelationMetadata } from '../metadata/RelationMetadata.js';
 import type { QueryRunner } from '../query-runner/QueryRunner.js';
+import type { Brackets } from './Brackets.js';
+import type { QueryExpressionMap } from './QueryExpressionMap.js';
+import type { SelectQuery } from './SelectQuery.js';
+import type { SelectQueryBuilderOption } from './SelectQueryBuilderOption.js';
+import type { WhereExpressionBuilder } from './WhereExpressionBuilder.js';
 import type { Readable } from 'stream';
 
 /**

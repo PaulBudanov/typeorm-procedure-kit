@@ -61,7 +61,7 @@ class DatabaseOptionsExecutorApi {
       return;
     } catch (error) {
       logger.error(
-        `Ошибка выполнения команд базы данных: ${(error as Error).message}`,
+        `Database option commands failed: ${(error as Error).message}`,
         (error as Error).stack
       );
       throw error;
@@ -212,7 +212,7 @@ class DatabaseOptionsExecutorApi {
     }
     if (restoreError !== undefined) {
       throw this.markConnectionForInvalidation(
-        ServerError.ENSURE_SERVER_ERROR({
+        ServerError.ensure({
           error: restoreError,
           message: 'Failed to restore Oracle session options',
         })
@@ -221,7 +221,7 @@ class DatabaseOptionsExecutorApi {
     if (primaryError !== undefined) {
       throw primaryError instanceof Error
         ? primaryError
-        : ServerError.ENSURE_SERVER_ERROR({ error: primaryError });
+        : ServerError.ensure({ error: primaryError });
     }
     return result as T;
   }

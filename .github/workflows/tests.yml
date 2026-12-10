@@ -62,7 +62,8 @@ jobs:
       fail-fast: false
       matrix:
         node-version: [20, 22, 24]
-        scenario: [vendor-neutral, postgres, oracle, nest10, nest11]
+        scenario:
+          [vendor-neutral, postgres, postgres-min, oracle, nest10, nest11]
     env:
       PROCEDURE_KIT_CONSUMER_SCENARIO: ${{ matrix.scenario }}
     steps:
@@ -148,7 +149,7 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Run integration tests
-        run: npm exec --offline -- vitest run test/integration --reporter=default --reporter=junit --outputFile.junit=reports/vitest/integration-junit.xml
+        run: npm exec --offline -- vitest run test/integration --reporter=default --reporter=github-actions --reporter=junit --outputFile.junit=reports/vitest/integration-junit.xml
 
       - name: Upload integration test report
         if: always()
@@ -226,7 +227,7 @@ jobs:
 
   oracle-thick:
     name: Oracle Thick integration release gate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/release'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/release') || github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -313,10 +314,36 @@ jobs:
           ldd "$client_dir/libclntsh.so"
           echo "ORACLE_CLIENT_LIB_DIR=$client_dir" >> "$GITHUB_ENV"
 
+      - name: Grant Oracle CQN privileges in the integration PDB
+        env:
+          ORACLE_SERVICE_CONTAINER: ${{ job.services.oracle.id }}
+        run: |
+          docker exec -i "$ORACLE_SERVICE_CONTAINER" sqlplus -s / as sysdba <<'SQL'
+          WHENEVER OSERROR EXIT FAILURE
+          WHENEVER SQLERROR EXIT SQL.SQLCODE
+          ALTER SESSION SET CONTAINER=FREEPDB1;
+          GRANT CHANGE NOTIFICATION TO typeorm;
+          GRANT SELECT ON SYS.V_$SESSION TO typeorm;
+          GRANT ALTER SYSTEM TO typeorm;
+          EXIT
+          SQL
+
       - name: Run Oracle Thick integration tests
+        env:
+          ORACLE_CQN_ENABLE_SESSION_KILL: '1'
         run: |
           test -n "$ORACLE_CLIENT_LIB_DIR"
-          npm exec --offline -- vitest run test/integration/oracle.integration.test.ts --reporter=default
+          npm exec --offline -- vitest run \
+            test/integration/oracle.integration.test.ts \
+            test/integration/oracle-catalog.integration.test.ts \
+            test/integration/oracle-cursors.integration.test.ts \
+            test/integration/oracle-kit-call-scope.integration.test.ts \
+            test/integration/oracle-metadata.integration.test.ts \
+            test/integration/oracle-notify.integration.test.ts \
+            test/integration/oracle-raw-sql.integration.test.ts \
+            test/integration/oracle-runtime.integration.test.ts \
+            test/integration/oracle-types.integration.test.ts \
+            --reporter=default
 
   ci:
     name: CI
@@ -355,7 +382,8 @@ jobs:
             test "$REVIEW_RESULT" = 'skipped'
           fi
 
-          if [ "$GITHUB_EVENT_NAME" = 'push' ] && [ "$GITHUB_REF" = 'refs/heads/release' ]; then
+          if [ "$GITHUB_EVENT_NAME" = 'workflow_dispatch' ] ||
+             { [ "$GITHUB_EVENT_NAME" = 'push' ] && [ "$GITHUB_REF" = 'refs/heads/release' ]; }; then
             test "$ORACLE_THICK_RESULT" = 'success'
           else
             test "$ORACLE_THICK_RESULT" = 'skipped'

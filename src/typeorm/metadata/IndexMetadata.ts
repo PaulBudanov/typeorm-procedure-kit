@@ -2,12 +2,12 @@ import { TypeORMError } from '../error/TypeORMError.js';
 
 import { resolveColumnPath } from './ColumnPathResolver.js';
 
-import type { ColumnMetadata } from './ColumnMetadata.js';
-import type { EmbeddedMetadata } from './EmbeddedMetadata.js';
-import type { EntityMetadata } from './EntityMetadata.js';
 import type { TFunction } from '../../types/utility.types.js';
 import type { IndexMetadataArgs } from '../metadata-args/IndexMetadataArgs.js';
 import type { NamingStrategyInterface } from '../naming-strategy/NamingStrategyInterface.js';
+import type { ColumnMetadata } from './ColumnMetadata.js';
+import type { EmbeddedMetadata } from './EmbeddedMetadata.js';
+import type { EntityMetadata } from './EntityMetadata.js';
 
 /**
  * Index metadata contains all information about table's index.

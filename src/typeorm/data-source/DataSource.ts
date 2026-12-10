@@ -23,10 +23,6 @@ import { buildSqlTag } from '../util/SqlTagUtils.js';
 
 import { resolveIdentifierQuoting } from './IdentifierQuoting.js';
 
-import type {
-  DataSourceOptions,
-  TIdentifierQuoting,
-} from './DataSourceOptions.js';
 import type { TFunction } from '../../types/utility.types.js';
 import type { QueryResultCache } from '../cache/cache.types.js';
 import type { EntityTarget } from '../common/EntityTarget.js';
@@ -45,6 +41,10 @@ import type { QueryRunner } from '../query-runner/QueryRunner.js';
 import type { Repository } from '../repository/Repository.js';
 import type { TreeRepository } from '../repository/TreeRepository.js';
 import type { EntitySubscriberInterface } from '../subscriber/EntitySubscriberInterface.js';
+import type {
+  DataSourceOptions,
+  TIdentifierQuoting,
+} from './DataSourceOptions.js';
 
 registerQueryBuilders();
 

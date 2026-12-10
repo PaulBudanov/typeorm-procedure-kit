@@ -3,9 +3,6 @@ import { InstanceChecker } from '../util/InstanceChecker.js';
 import { ObjectUtils } from '../util/ObjectUtils.js';
 import { OrmUtils } from '../util/OrmUtils.js';
 
-import type { EmbeddedMetadata } from './EmbeddedMetadata.js';
-import type { EntityMetadata } from './EntityMetadata.js';
-import type { RelationMetadata } from './RelationMetadata.js';
 import type { TFunction } from '../../types/utility.types.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { DataSource } from '../data-source/DataSource.js';
@@ -13,6 +10,9 @@ import type { ValueTransformer } from '../decorator/options/ValueTransformer.js'
 import type { VirtualColumnOptions } from '../decorator/options/VirtualColumnOptions.js';
 import type { ColumnType } from '../driver/types/ColumnTypes.js';
 import type { ColumnMetadataArgs } from '../metadata-args/ColumnMetadataArgs.js';
+import type { EmbeddedMetadata } from './EmbeddedMetadata.js';
+import type { EntityMetadata } from './EntityMetadata.js';
+import type { RelationMetadata } from './RelationMetadata.js';
 
 /**
  * This metadata contains all information about entity's column.

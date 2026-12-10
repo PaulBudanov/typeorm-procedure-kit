@@ -142,4 +142,33 @@ describe('ConnectionBase', (): void => {
       cause: acquisitionError,
     });
   });
+
+  it('cleans up after acquisition even when reporting the failure throws', async (): Promise<void> => {
+    const acquisitionError = new Error('connect failed');
+    const loggingError = new Error('error log failed');
+    const logger = createLogger();
+    logger.error.mockImplementationOnce(() => {
+      throw loggingError;
+    });
+    const queryRunner = {
+      isReleased: false,
+      connect: vi.fn<() => Promise<void>>().mockRejectedValue(acquisitionError),
+      release: vi.fn<(_error?: Error) => Promise<void>>().mockResolvedValue(),
+    };
+    const connectionBase = new ConnectionBase(
+      {
+        isInitialized: true,
+        createQueryRunner: (): typeof queryRunner => queryRunner,
+      } as never,
+      logger
+    );
+
+    await expect(connectionBase.getEntityManager()).rejects.toMatchObject({
+      errors: [acquisitionError, loggingError],
+      cause: acquisitionError,
+    });
+    expect(queryRunner.release).toHaveBeenCalledExactlyOnceWith(
+      acquisitionError
+    );
+  });
 });

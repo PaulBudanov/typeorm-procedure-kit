@@ -11,8 +11,6 @@ import { TableUtils } from './util/TableUtils.js';
 import { ViewUtils } from './util/ViewUtils.js';
 import { View } from './view/View.js';
 
-import type { TableColumnOptions } from './options/TableColumnOptions.js';
-import type { SchemaBuilder } from './SchemaBuilder.js';
 import type { DataSource } from '../data-source/DataSource.js';
 import type { Driver } from '../driver/Driver.js';
 import type { PostgresQueryRunner } from '../driver/postgres/PostgresQueryRunner.js';
@@ -20,6 +18,8 @@ import type { SqlInMemory } from '../driver/SqlInMemory.js';
 import type { ColumnMetadata } from '../metadata/ColumnMetadata.js';
 import type { EntityMetadata } from '../metadata/EntityMetadata.js';
 import type { QueryRunner } from '../query-runner/QueryRunner.js';
+import type { TableColumnOptions } from './options/TableColumnOptions.js';
+import type { SchemaBuilder } from './SchemaBuilder.js';
 
 /**
  * Creates complete tables schemas in the database based on the entity metadatas.

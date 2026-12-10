@@ -1,4 +1,3 @@
-import type { QueryResult } from './QueryResult.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { DataSource } from '../data-source/DataSource.js';
 import type { QueryParameterValues } from '../driver/QueryParameters.js';
@@ -15,6 +14,7 @@ import type { TableIndex } from '../schema-builder/table/TableIndex.js';
 import type { TableUnique } from '../schema-builder/table/TableUnique.js';
 import type { View } from '../schema-builder/view/View.js';
 import type { Broadcaster } from '../subscriber/Broadcaster.js';
+import type { QueryResult } from './QueryResult.js';
 import type oracledb from 'oracledb';
 import type { PoolClient } from 'pg';
 import type { Readable } from 'stream';

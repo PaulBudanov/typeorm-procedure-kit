@@ -10,7 +10,7 @@ updates:
       time: '06:00'
       timezone: Europe/Moscow
     open-pull-requests-limit: 10
-    versioning-strategy: increase
+    versioning-strategy: increase-if-necessary
     groups:
       production-dependencies:
         dependency-type: production

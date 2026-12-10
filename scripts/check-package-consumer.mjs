@@ -16,7 +16,33 @@ const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const tempRoot = await mkdtemp(join(tmpdir(), 'typeorm-procedure-kit-'));
 const maxPackedBytes = 1_500_000;
 const maxUnpackedBytes = 7_000_000;
-const maxEntryCount = 2_000;
+// ESM and CommonJS each need a declaration tree with the matching module kind.
+const maxEntryCount = 2_250;
+const publicEntryPoints = [
+  'index',
+  'nest/index',
+  'typeorm/index',
+  'typeorm-extend/index',
+];
+const requiredPackagePaths = [
+  'CHANGELOG.md',
+  'CONTRIBUTING.md',
+  'LICENSE.md',
+  'README.md',
+  'THIRD_PARTY_NOTICES.md',
+  'dist/cjs/package.json',
+  ...publicEntryPoints.flatMap((entryPoint) => [
+    `dist/cjs/${entryPoint}.js`,
+    `dist/cjs/${entryPoint}.d.ts`,
+    `dist/esm/${entryPoint}.js`,
+    `dist/types/${entryPoint}.d.ts`,
+  ]),
+  'docs/MIGRATION_V3.md',
+  'docs/MIGRATION_V4.md',
+  'docs/TYPEORM_FORK.md',
+  'package.json',
+];
+const minimumPostgresPeers = { pg: '8.5.1', 'pg-query-stream': '4.12.0' };
 const sourcePackageJson = JSON.parse(
   await readFile(join(projectRoot, 'package.json'), 'utf8')
 );
@@ -24,6 +50,7 @@ const supportedScenarios = new Set([
   'combined',
   'vendor-neutral',
   'postgres',
+  'postgres-min',
   'oracle',
   'nest10',
   'nest11',
@@ -69,6 +96,11 @@ function parseJson(value, description) {
   }
 }
 
+/**
+ * Packs the project into the temporary directory and checks its contents and size.
+ * @returns {{ filename: string, tarballPath: string }} Archive name and path.
+ * @throws {Error} If packing fails or the archive violates package requirements.
+ */
 function packProject() {
   const results = parseJson(
     run('npm', [
@@ -109,19 +141,7 @@ function packProject() {
   }
 
   const entries = new Set(packResult.files.map((file) => file.path));
-  for (const requiredPath of [
-    'CHANGELOG.md',
-    'LICENSE.md',
-    'README.md',
-    'THIRD_PARTY_NOTICES.md',
-    'dist/cjs/index.js',
-    'dist/cjs/package.json',
-    'dist/esm/index.js',
-    'dist/types/index.d.ts',
-    'docs/MIGRATION_V3.md',
-    'docs/TYPEORM_FORK.md',
-    'package.json',
-  ]) {
+  for (const requiredPath of requiredPackagePaths) {
     if (!entries.has(requiredPath)) {
       throw new Error(`Packed package is missing ${requiredPath}`);
     }
@@ -150,30 +170,32 @@ function packProject() {
   };
 }
 
+/**
+ * Verifies that the consumer installation contains all required package files.
+ * @param {string} packageRoot - Root of the installed package.
+ * @throws {Error} If a required file cannot be found or accessed.
+ */
 async function validateInstalledPackage(packageRoot) {
-  for (const requiredPath of [
-    'CHANGELOG.md',
-    'LICENSE.md',
-    'README.md',
-    'THIRD_PARTY_NOTICES.md',
-    'dist/cjs/index.js',
-    'dist/cjs/package.json',
-    'dist/esm/index.js',
-    'dist/types/index.d.ts',
-    'docs/MIGRATION_V3.md',
-    'docs/TYPEORM_FORK.md',
-    'package.json',
-  ]) {
+  for (const requiredPath of requiredPackagePaths) {
     if (!(await pathExists(join(packageRoot, requiredPath)))) {
       throw new Error(`Installed package is missing ${requiredPath}`);
     }
   }
 }
 
-async function getInstalledVersion(packageName) {
+/**
+ * Reads a dependency version installed at the root of the given project.
+ * @param {string} packageName - Name of the installed dependency.
+ * @param {string} installationRoot - Project directory containing node_modules.
+ * @returns {Promise<string>} The installed package version.
+ */
+async function getInstalledVersion(
+  packageName,
+  installationRoot = projectRoot
+) {
   const packageJson = JSON.parse(
     await readFile(
-      join(projectRoot, 'node_modules', packageName, 'package.json'),
+      join(installationRoot, 'node_modules', packageName, 'package.json'),
       'utf8'
     )
   );
@@ -190,7 +212,10 @@ async function pathExists(path) {
   }
 }
 
+/** Resolves the exact dependencies to install for the selected consumer scenario. */
 async function getScenarioDependencies() {
+  if (scenario === 'postgres-min') return minimumPostgresPeers;
+
   const dependencies = {};
 
   if (scenario === 'combined' || scenario === 'postgres') {
@@ -217,8 +242,13 @@ function shouldImportNest() {
   return scenario === 'combined' || scenario.startsWith('nest');
 }
 
+/** Indicates whether the consumer should load the PostgreSQL driver and adapter. */
 function shouldLoadPostgres() {
-  return scenario === 'combined' || scenario === 'postgres';
+  return (
+    scenario === 'combined' ||
+    scenario === 'postgres' ||
+    scenario === 'postgres-min'
+  );
 }
 
 function shouldLoadOracle() {
@@ -312,6 +342,17 @@ try {
     }
   }
 
+  if (scenario === 'postgres-min') {
+    for (const [peer, version] of Object.entries(minimumPostgresPeers)) {
+      const installedVersion = await getInstalledVersion(peer, consumerRoot);
+      if (installedVersion !== version) {
+        throw new Error(
+          `Expected ${peer}@${version}, received ${peer}@${installedVersion}`
+        );
+      }
+    }
+  }
+
   const baseSubpaths = [
     'typeorm-procedure-kit',
     'typeorm-procedure-kit/typeorm',
@@ -344,25 +385,73 @@ try {
   }
 
   if (shouldLoadPostgres()) {
-    const esmPostgresSmoke = `
-      const { DataSource } = await import('typeorm-procedure-kit/typeorm');
+    const postgresSmoke = `
       const dataSource = new DataSource({ type: 'postgres' });
       if (dataSource.driver.postgres instanceof Promise) {
         throw new Error('PostgresDriver received a Promise instead of pg');
       }
       if (typeof dataSource.driver.postgres?.Pool !== 'function') {
         throw new Error('PostgresDriver did not receive the pg module');
+      }
+
+      async function checkPostgresAdapter() {
+        const kit = new TypeOrmProcedureKit({
+          logger: { module: console },
+          config: {
+            type: 'postgres',
+            master: {
+              host: 'localhost',
+              port: 5432,
+              database: 'consumer_test',
+              username: 'consumer',
+              password: '',
+            },
+            poolSize: 1,
+            parseInt8AsNumber: false,
+          },
+        });
+        const initialize = DataSource.prototype.initialize;
+        // The kit loads its adapter and installs result hooks before initializing the DataSource.
+        // Stub that last step so the real adapter is constructed without opening a connection.
+        DataSource.prototype.initialize = async function () {
+          return this;
+        };
+        try {
+          await kit.initDatabase();
+          const { postgres, typeOverrides } = kit.dataSource.driver;
+          const oid = postgres.types.builtins.VARCHAR;
+          const parseDefault = postgres.types.getTypeParser(oid);
+          assert.equal(typeOverrides.getTypeParser(oid)('invoice'), 'invoice');
+          kit.setSerializer({
+            serializerType: 'VARCHAR',
+            strategy: ({ value }) => 'serialized:' + value,
+          });
+          assert.equal(typeOverrides.getTypeParser(oid)('invoice'), 'serialized:invoice');
+          assert.equal(postgres.types.getTypeParser(oid), parseDefault);
+          kit.deleteSerializer({ serializerType: 'VARCHAR' });
+          assert.equal(typeOverrides.getTypeParser(oid)('invoice'), 'invoice');
+        } finally {
+          DataSource.prototype.initialize = initialize;
+          await kit.destroy();
+        }
       }
     `;
+    const esmPostgresSmoke = `
+      import assert from 'node:assert/strict';
+      import { TypeOrmProcedureKit } from 'typeorm-procedure-kit';
+      import { DataSource } from 'typeorm-procedure-kit/typeorm';
+      ${postgresSmoke}
+      await checkPostgresAdapter();
+    `;
     const cjsPostgresSmoke = `
+      const assert = require('node:assert/strict');
+      const { TypeOrmProcedureKit } = require('typeorm-procedure-kit');
       const { DataSource } = require('typeorm-procedure-kit/typeorm');
-      const dataSource = new DataSource({ type: 'postgres' });
-      if (dataSource.driver.postgres instanceof Promise) {
-        throw new Error('PostgresDriver received a Promise instead of pg');
-      }
-      if (typeof dataSource.driver.postgres?.Pool !== 'function') {
-        throw new Error('PostgresDriver did not receive the pg module');
-      }
+      ${postgresSmoke}
+      checkPostgresAdapter().catch((error) => {
+        console.error(error);
+        process.exitCode = 1;
+      });
     `;
     run('node', ['--input-type=module', '-e', esmPostgresSmoke], consumerRoot);
     run('node', ['-e', cjsPostgresSmoke], consumerRoot);
@@ -420,8 +509,6 @@ try {
     `${JSON.stringify(
       {
         compilerOptions: {
-          module: 'NodeNext',
-          moduleResolution: 'NodeNext',
           target: 'ES2022',
           strict: true,
           noEmit: true,
@@ -473,6 +560,7 @@ export function serializeDate(input: TSerializerInput<'DATE'>): string {
 
 export type ConsumerConfig = IModuleConfig;
 export type ConsumerDataSource = DataSource;
+export type { TEntityTargets } from 'typeorm-procedure-kit/typeorm-extend';
 ${
   shouldImportNest()
     ? "export type { TCallProcedure } from 'typeorm-procedure-kit/nestjs';"
@@ -482,40 +570,49 @@ ${
   );
   await writeFile(
     join(consumerRoot, 'consumer.cts'),
-    `import type {
-  IModuleConfig,
-  IProcedureResult,
-} from 'typeorm-procedure-kit';
-import type { DataSource } from 'typeorm-procedure-kit/typeorm';
-
-const kitPackage: typeof import('typeorm-procedure-kit') = require('typeorm-procedure-kit');
-const typeormPackage: typeof import('typeorm-procedure-kit/typeorm') = require('typeorm-procedure-kit/typeorm');
-
-const TypeOrmProcedureKit = kitPackage.TypeOrmProcedureKit;
-const BundledDataSource = typeormPackage.DataSource;
+    `import kitPackage = require('typeorm-procedure-kit');
+import typeormPackage = require('typeorm-procedure-kit/typeorm');
+import typeormExtendPackage = require('typeorm-procedure-kit/typeorm-extend');
+${
+  shouldImportNest()
+    ? "import nestPackage = require('typeorm-procedure-kit/nestjs');"
+    : ''
+}
 const acceptDeclarationTypes = (
-  _config: IModuleConfig,
-  _result: IProcedureResult<unknown>,
-  _dataSource: DataSource
+  _config: kitPackage.IModuleConfig,
+  _result: kitPackage.IProcedureResult<unknown>,
+  _dataSource: typeormPackage.DataSource
 ): void => {};
 
-void [TypeOrmProcedureKit, BundledDataSource, acceptDeclarationTypes];
+void [
+  kitPackage.TypeOrmProcedureKit,
+  typeormPackage.DataSource,
+  typeormExtendPackage.ExtendEntity,
+  ${shouldImportNest() ? 'nestPackage.TypeOrmProcedureKitNestModule,' : ''}
+  acceptDeclarationTypes,
+];
 `
   );
-  run(
-    process.execPath,
-    [
-      join(consumerRoot, 'node_modules/typescript/bin/tsc'),
-      '-p',
-      'tsconfig.json',
-      '--pretty',
-      'false',
-    ],
-    consumerRoot
-  );
+  for (const moduleMode of ['Node16', 'NodeNext']) {
+    run(
+      process.execPath,
+      [
+        join(consumerRoot, 'node_modules/typescript/bin/tsc'),
+        '-p',
+        'tsconfig.json',
+        '--module',
+        moduleMode,
+        '--moduleResolution',
+        moduleMode,
+        '--pretty',
+        'false',
+      ],
+      consumerRoot
+    );
+  }
 
   console.log(
-    `Package consumer smoke passed for ${filename} (${scenario}): ESM, CJS, ESM/CJS strict TypeScript declarations, direct driver construction, peer isolation, README, and tarball hygiene.`
+    `Package consumer smoke passed for ${filename} (${scenario}): ESM, CJS, strict TypeScript Node16/NodeNext, direct driver construction, peer isolation, README, and tarball hygiene.`
   );
 } finally {
   await rm(tempRoot, { recursive: true, force: true });

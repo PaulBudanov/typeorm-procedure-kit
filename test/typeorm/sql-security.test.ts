@@ -1,6 +1,10 @@
+import oracledb from 'oracledb';
+import pg from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DataSource } from '../../src/typeorm/data-source/DataSource.js';
+import { OracleDriver } from '../../src/typeorm/driver/oracle/OracleDriver.js';
+import { PostgresDriver } from '../../src/typeorm/driver/postgres/PostgresDriver.js';
 import { EntityNotFoundError } from '../../src/typeorm/error/EntityNotFoundError.js';
 import { QueryFailedError } from '../../src/typeorm/error/QueryFailedError.js';
 import { replaceNamedParameters } from '../../src/typeorm/util/NamedParameterUtils.js';
@@ -10,6 +14,28 @@ import {
   sqlParameterList,
   unsafeRawSql,
 } from '../../src/typeorm/util/SqlTagUtils.js';
+
+/** Provides an Oracle runner that records execution without opening a connection. */
+function createOracleCatalogFixture() {
+  const dataSource = new DataSource({ type: 'oracle' });
+  const { driver } = dataSource;
+  if (!(driver instanceof OracleDriver))
+    throw new TypeError('Expected the Oracle driver');
+
+  const execute = vi.fn().mockResolvedValue({ rows: [] });
+  // The runtime exports this constructor, which @types/oracledb only declares as an interface.
+  const { Connection } = oracledb as typeof oracledb & {
+    Connection: new () => oracledb.Connection;
+  };
+  const connection = Object.assign(new Connection(), { execute });
+  vi.spyOn(driver, 'obtainMasterConnection').mockResolvedValue(connection);
+
+  return {
+    queryRunner: dataSource.createQueryRunner(),
+    execute,
+    catalogPrefix: driver.oracle.thin ? '/* typeorm catalog */ ' : '',
+  };
+}
 
 describe('SQL security hardening', (): void => {
   it('escapes embedded double quotes in driver identifiers', (): void => {
@@ -22,64 +48,56 @@ describe('SQL security hardening', (): void => {
 
   it('binds Postgres catalog lookup values instead of interpolating them', async (): Promise<void> => {
     const dataSource = new DataSource({ type: 'postgres' });
-    const queryRunner = dataSource.createQueryRunner() as unknown as {
-      getCurrentSchema(): Promise<string>;
-      hasTable(tableName: string): Promise<boolean>;
-      query: (
-        sql: string,
-        parameters?: Array<unknown>
-      ) => Promise<Array<unknown>>;
-    };
+    const { driver } = dataSource;
+    if (!(driver instanceof PostgresDriver))
+      throw new TypeError('Expected the PostgreSQL driver');
+
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    const release = vi.fn();
+    const client = Object.assign(new pg.Client(), { query, release });
+    vi.spyOn(driver, 'obtainMasterConnection').mockResolvedValue([
+      client,
+      release,
+    ]);
+    const queryRunner = dataSource.createQueryRunner();
     vi.spyOn(queryRunner, 'getCurrentSchema').mockResolvedValue('public');
-    const query = vi.spyOn(queryRunner, 'query').mockResolvedValue([]);
 
     await queryRunner.hasTable("users' OR pg_sleep(5) IS NULL --");
 
-    expect(query).toHaveBeenCalledWith(
-      'SELECT * FROM "information_schema"."tables" WHERE "table_schema" = $1 AND "table_name" = $2',
-      ['public', "users' OR pg_sleep(5) IS NULL --"]
-    );
+    expect(query).toHaveBeenCalledExactlyOnceWith({
+      text: 'SELECT * FROM "information_schema"."tables" WHERE "table_schema" = $1 AND "table_name" = $2',
+      values: ['public', "users' OR pg_sleep(5) IS NULL --"],
+      types: driver.postgres.types,
+    });
   });
 
   it('binds Oracle catalog lookup values instead of interpolating them', async (): Promise<void> => {
-    const dataSource = new DataSource({ type: 'oracle' });
-    const queryRunner = dataSource.createQueryRunner() as unknown as {
-      hasColumn(tableName: string, columnName: string): Promise<boolean>;
-      query: (
-        sql: string,
-        parameters?: Array<unknown>
-      ) => Promise<Array<unknown>>;
-    };
-    const query = vi.spyOn(queryRunner, 'query').mockResolvedValue([]);
+    const { queryRunner, execute, catalogPrefix } =
+      createOracleCatalogFixture();
 
     await queryRunner.hasColumn("USERS' OR 1=1 --", "ID' OR 1=1 --");
 
-    expect(query).toHaveBeenCalledWith(
-      'SELECT "COLUMN_NAME" FROM "USER_TAB_COLS" WHERE "TABLE_NAME" = :1 AND "COLUMN_NAME" = :2',
-      ["USERS' OR 1=1 --", "ID' OR 1=1 --"]
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      catalogPrefix +
+        'SELECT "COLUMN_NAME" FROM "USER_TAB_COLS" WHERE "TABLE_NAME" = :1 AND "COLUMN_NAME" = :2',
+      ["USERS' OR 1=1 --", "ID' OR 1=1 --"],
+      expect.objectContaining({ autoCommit: true })
     );
   });
 
   it('keeps Oracle owner-qualified catalog binds in SQL occurrence order', async (): Promise<void> => {
-    const dataSource = new DataSource({ type: 'oracle' });
-    const queryRunner = dataSource.createQueryRunner() as unknown as {
-      getCurrentDatabase(): Promise<string>;
-      getCurrentSchema(): Promise<string>;
-      loadTables(tableNames: Array<string>): Promise<Array<unknown>>;
-      query: (
-        sql: string,
-        parameters?: Array<unknown>
-      ) => Promise<Array<unknown>>;
-    };
+    const { queryRunner, execute, catalogPrefix } =
+      createOracleCatalogFixture();
     vi.spyOn(queryRunner, 'getCurrentDatabase').mockResolvedValue('ORCL');
     vi.spyOn(queryRunner, 'getCurrentSchema').mockResolvedValue('CURRENT_USER');
-    const query = vi.spyOn(queryRunner, 'query').mockResolvedValue([]);
 
-    await queryRunner.loadTables(['APP.USERS']);
+    await queryRunner.getTable('APP.USERS');
 
-    expect(query).toHaveBeenCalledWith(
-      'SELECT "TABLE_NAME", "OWNER" FROM "ALL_TABLES" WHERE ("OWNER" = :1 AND "TABLE_NAME" = :2)',
-      ['APP', 'USERS']
+    expect(execute).toHaveBeenCalledExactlyOnceWith(
+      catalogPrefix +
+        'SELECT "TABLE_NAME", "OWNER" FROM "ALL_TABLES" WHERE ("OWNER" = :1 AND "TABLE_NAME" = :2)',
+      ['APP', 'USERS'],
+      expect.objectContaining({ autoCommit: true })
     );
   });
 
