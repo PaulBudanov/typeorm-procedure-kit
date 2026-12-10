@@ -3,8 +3,8 @@ import { MissingDriverError } from '../error/MissingDriverError.js';
 import { OracleDriver } from './oracle/OracleDriver.js';
 import { PostgresDriver } from './postgres/PostgresDriver.js';
 
-import type { Driver } from './Driver.js';
 import type { DataSource } from '../data-source/DataSource.js';
+import type { Driver } from './Driver.js';
 
 /**
  * Helps to create drivers.

@@ -1,10 +1,10 @@
 import { TypeORMError } from '../error/index.js';
 
-import type { QueryExpressionMap } from './QueryExpressionMap.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { ReturningType } from '../driver/Driver.js';
 import type { ColumnMetadata } from '../metadata/ColumnMetadata.js';
 import type { QueryRunner } from '../query-runner/QueryRunner.js';
+import type { QueryExpressionMap } from './QueryExpressionMap.js';
 import type { InsertResult } from './result/InsertResult.js';
 import type { UpdateResult } from './result/UpdateResult.js';
 

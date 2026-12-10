@@ -2,13 +2,13 @@ import { TypeORMError } from '../error/TypeORMError.js';
 
 import { resolveColumnPath } from './ColumnPathResolver.js';
 
+import type { TFunction } from '../../types/utility.types.js';
+import type { UniqueMetadataArgs } from '../metadata-args/UniqueMetadataArgs.js';
+import type { NamingStrategyInterface } from '../naming-strategy/NamingStrategyInterface.js';
 import type { ColumnMetadata } from './ColumnMetadata.js';
 import type { EmbeddedMetadata } from './EmbeddedMetadata.js';
 import type { EntityMetadata } from './EntityMetadata.js';
 import type { DeferrableType } from './types/DeferrableType.js';
-import type { TFunction } from '../../types/utility.types.js';
-import type { UniqueMetadataArgs } from '../metadata-args/UniqueMetadataArgs.js';
-import type { NamingStrategyInterface } from '../naming-strategy/NamingStrategyInterface.js';
 
 /**
  * Unique metadata contains all information about table's unique constraints.

@@ -1,10 +1,10 @@
 import { OrmUtils } from '../util/OrmUtils.js';
 
-import type { Subject } from './Subject.js';
 import type { EntityTarget } from '../common/EntityTarget.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { FindManyOptions } from '../find-options/FindManyOptions.js';
 import type { QueryRunner } from '../query-runner/QueryRunner.js';
+import type { Subject } from './Subject.js';
 
 /**
  * Loads database entities for all operate subjects which do not have database entity set.

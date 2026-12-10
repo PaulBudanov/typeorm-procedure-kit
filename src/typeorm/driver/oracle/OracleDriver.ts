@@ -13,11 +13,6 @@ import { normalizeSessionTimeZone } from '../SessionTimeZone.js';
 
 import { OracleQueryRunner } from './OracleQueryRunner.js';
 
-import type { OracleConnectionCredentialsOptions } from './OracleConnectionCredentialsOptions.js';
-import type {
-  OracleConnectionOptions,
-  OracleThickModeOptions,
-} from './OracleConnectionOptions.js';
 import type { ObjectLiteral } from '../../common/ObjectLiteral.js';
 import type { DataSource } from '../../data-source/DataSource.js';
 import type { ColumnMetadata } from '../../metadata/ColumnMetadata.js';
@@ -36,6 +31,11 @@ import type { DataTypeDefaults } from '../types/DataTypeDefaults.js';
 import type { MappedColumnTypes } from '../types/MappedColumnTypes.js';
 import type { ReplicationMode } from '../types/ReplicationMode.js';
 import type { UpsertType } from '../types/UpsertType.js';
+import type { OracleConnectionCredentialsOptions } from './OracleConnectionCredentialsOptions.js';
+import type {
+  OracleConnectionOptions,
+  OracleThickModeOptions,
+} from './OracleConnectionOptions.js';
 import type oracledb from 'oracledb';
 
 interface OracleClientInitialization {

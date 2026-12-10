@@ -2,11 +2,11 @@ import { InstanceChecker } from '../util/InstanceChecker.js';
 import { ObjectUtils } from '../util/ObjectUtils.js';
 import { OrmUtils } from '../util/OrmUtils.js';
 
-import type { SubjectChangeMap } from './SubjectChangeMap.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { ColumnMetadata } from '../metadata/ColumnMetadata.js';
 import type { EntityMetadata } from '../metadata/EntityMetadata.js';
 import type { RelationMetadata } from '../metadata/RelationMetadata.js';
+import type { SubjectChangeMap } from './SubjectChangeMap.js';
 
 /**
  * Subject is a subject of persistence.

@@ -1,11 +1,11 @@
 import { ServerError } from '../../utils/server-error.js';
 
-import type { EmbeddedMetadata } from './EmbeddedMetadata.js';
-import type { EntityMetadata } from './EntityMetadata.js';
+import type { TFunction } from '../../types/utility.types.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { EntityListenerMetadataArgs } from '../metadata-args/EntityListenerMetadataArgs.js';
+import type { EmbeddedMetadata } from './EmbeddedMetadata.js';
+import type { EntityMetadata } from './EntityMetadata.js';
 import type { EventListenerType } from './types/EventListenerTypes.js';
-import type { TFunction } from '../../types/utility.types.js';
 
 /**
  * This metadata contains all information about entity's listeners.

@@ -1,0 +1,228 @@
+import { NO_ARGUMENT_SENTINEL } from '../../consts/procedure.consts.js';
+import { ServerError } from '../../utils/server-error.js';
+import { SqlIdentifier } from '../../utils/sql-identifier.js';
+import { DatabaseAdapter } from '../abstract/database-adapter.js';
+
+import { PostgresProcedureBindings } from './postgres-bindings.js';
+import { PostgresConnection } from './postgres-connection.js';
+import { PostgresNotify } from './postgres-notify.js';
+import { PostgresPortalName } from './postgres-portal-name.js';
+import { PostgresProcedureResultMaterializer } from './postgres-result-materializer.js';
+import { PostgresSerializer } from './postgres-serializer.js';
+import { PostgresSqlCommand } from './postgres-sql.js';
+
+import type { IProcedureMetadataOptions } from '../../interfaces/procedure-metadata-normalizer.interfaces.js';
+import type { DataSource } from '../../typeorm/data-source/DataSource.js';
+import type { PostgresDriver } from '../../typeorm/driver/postgres/PostgresDriver.js';
+import type { EntityManager } from '../../typeorm/entity-manager/EntityManager.js';
+import type { IRegisteredFetchHandlerOptions } from '../../types/adapter.types.js';
+import type { ILoggerModule } from '../../types/logger.types.js';
+import type { INotifyRetryOptions } from '../../types/notification.types.js';
+import type {
+  TProcedureArgumentList,
+  TProcedurePayload,
+  TProcedurePayloadInput,
+} from '../../types/procedure.types.js';
+import type {
+  IBindingsObjectReturn,
+  IProcedureOutBinding,
+  IProcedureResult,
+} from '../../types/utility.types.js';
+import type { Client } from 'pg';
+
+export class PostgresAdapter extends DatabaseAdapter<
+  PostgresSerializer,
+  PostgresNotify,
+  INotifyRetryOptions,
+  Client
+> {
+  protected override readonly procedureMetadataOptions: IProcedureMetadataOptions =
+    {
+      vendor: 'PostgreSQL',
+      noArgumentSentinel: NO_ARGUMENT_SENTINEL,
+      getOverloadIdentity: ({ specificName }) => specificName,
+    };
+  private readonly procedureBindings: PostgresProcedureBindings;
+  private readonly resultMaterializer: PostgresProcedureResultMaterializer;
+
+  public override registerFetchHandlerHook(): void {
+    super.registerFetchHandlerHook();
+    const driver = this.appDataSource.driver as unknown;
+    if (
+      driver === null ||
+      typeof driver !== 'object' ||
+      !('configureResultHandling' in driver) ||
+      typeof driver.configureResultHandling !== 'function'
+    ) {
+      throw new ServerError(
+        'PostgreSQL DataSource driver does not support instance result handling'
+      );
+    }
+    const resultHandlingDriver = driver as Pick<
+      PostgresDriver,
+      'configureResultHandling'
+    >;
+    resultHandlingDriver.configureResultHandling(
+      this.serializer.getTypeOverrides(),
+      (rows, fields) => this.serializer.transformRows(rows, fields)
+    );
+  }
+
+  public constructor(
+    protected readonly appDataSource: DataSource,
+    protected override readonly logger: ILoggerModule,
+    protected readonly handlerOptions: IRegisteredFetchHandlerOptions,
+    protected readonly listenEventName?: string
+  ) {
+    const postgresConnection = new PostgresConnection(appDataSource, logger);
+    const postgresSerializer = new PostgresSerializer(logger, handlerOptions);
+    const postgresNotify = new PostgresNotify(
+      postgresConnection,
+      logger,
+      listenEventName,
+      handlerOptions.resourceLimits?.maxNotificationQueue
+    );
+    super(logger, postgresSerializer, postgresNotify);
+    const portalNames = new PostgresPortalName();
+    this.procedureBindings = new PostgresProcedureBindings(
+      portalNames,
+      handlerOptions.caseStrategy
+    );
+    this.resultMaterializer = new PostgresProcedureResultMaterializer(
+      logger,
+      handlerOptions,
+      portalNames,
+      postgresSerializer
+    );
+  }
+
+  /** Validates the schema name and lowercases it for the PostgreSQL catalog. */
+  protected override normalizePackageIdentifier(packageName: string): string {
+    return SqlIdentifier.validateIdentifier(
+      packageName,
+      'postgres package'
+    ).toLowerCase();
+  }
+
+  /**
+   * Default SQL query that loads PostgreSQL procedure metadata from a schema,
+   * with the `LIMIT` clause appended.
+   * @param detectionLimit - maximum number of rows the query may return.
+   * @returns metadata SQL template limited with the PostgreSQL syntax.
+   */
+  protected override buildDefaultPackageInfoSql(
+    detectionLimit: number
+  ): string {
+    return `${PostgresSqlCommand.SQL_GET_PACKAGE_INFO.trimEnd()}\nLIMIT ${detectionLimit}`;
+  }
+
+  /** Builds the shared structured-type contract from PostgreSQL catalog rows. */
+  public override prepareProcedureMetadataRows(
+    rows: Array<Record<string, unknown>>
+  ): Array<Record<string, unknown>> {
+    return rows.map((row) => {
+      if (row.structuredKind === null || row.structuredKind === undefined) {
+        if (
+          typeof row.argumentType === 'string' &&
+          row.argumentType.trim().toLowerCase() === 'record'
+        ) {
+          throw new ServerError(
+            'Dynamic PostgreSQL RECORD arguments are not supported; use a named composite type'
+          );
+        }
+        return row;
+      }
+      return {
+        ...row,
+        structuredType: {
+          kind: row.structuredKind,
+          schema: row.structuredSchema,
+          typeName: row.structuredTypeName,
+          typeOid: row.structuredTypeOid,
+          fields: row.structuredFields,
+        },
+      };
+    });
+  }
+
+  /**
+   * Fetches all rows from PostgreSQL refcursors and closes those cursors.
+   * @param cursorsNames - refcursor names to fetch.
+   * @param _result - unused raw procedure result.
+   * @param manager - entity manager that owns the active transaction.
+   * @returns concatenated rows from all cursors.
+   */
+  protected override async createProcedureResult<
+    TRow,
+    TOut extends Record<string, unknown> = Record<string, unknown>,
+  >(
+    cursorsNames: Array<string>,
+    outBindings: Array<IProcedureOutBinding>,
+    executeResult: {
+      manager: EntityManager;
+      result?: unknown;
+    }
+  ): Promise<IProcedureResult<TRow, TOut>> {
+    return this.resultMaterializer.materialize<TRow, TOut>(
+      cursorsNames,
+      outBindings,
+      executeResult
+    );
+  }
+
+  /**
+   * Creates PostgreSQL CALL bindings from procedure metadata.
+   *
+   * Object payload keys may use either the raw argument name or the same name
+   * without a leading `p_`. Arrays are bound by argument order. PostgreSQL
+   * refcursor arguments are passed as cursor names and returned in cursorsNames.
+   *
+   * @param packageName - schema name in lowercase.
+   * @param processName - procedure name in lowercase.
+   * @param procedures - procedure argument metadata map.
+   * @param payload - object or array with input values, or undefined/null.
+   * @returns object with:
+   * - paramExecuteString: a string representing the SQL query with bindings
+   * - bindings: an array of values to be passed to the procedure
+   * - cursorsNames: an array of PostgreSQL refcursor argument names to fetch after the call
+   */
+  public override makeBindings<U extends TProcedurePayload = TProcedurePayload>(
+    packageName: Lowercase<string>,
+    processName: Lowercase<string>,
+    procedures: TProcedureArgumentList | undefined,
+    payload?: TProcedurePayloadInput<U>
+  ): IBindingsObjectReturn {
+    return this.procedureBindings.build(
+      packageName,
+      processName,
+      procedures,
+      payload
+    );
+  }
+
+  /**
+   * Rewrites a named placeholder to a PostgreSQL positional parameter, which
+   * has no named form: `:ID` becomes `$1`. A repeated name takes one
+   * positional slot per occurrence.
+   * @param _placeholder - the placeholder exactly as written.
+   * @param position - 1-based position of this occurrence.
+   * @returns the positional parameter for this occurrence.
+   */
+  protected override renderRawSqlPlaceholder(
+    _placeholder: string,
+    position: number
+  ): string {
+    return `$${position}`;
+  }
+
+  /**
+   * Orders the values by positional parameter, one per occurrence.
+   * @param placeholders - bound occurrences in SQL order.
+   * @returns the value for `$1`, `$2`, and so on.
+   */
+  protected override collectRawSqlBindings(
+    placeholders: Array<[bindName: string, value: unknown]>
+  ): Array<unknown> {
+    return placeholders.map(([, value]) => value);
+  }
+}

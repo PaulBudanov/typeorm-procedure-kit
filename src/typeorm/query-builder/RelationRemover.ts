@@ -1,8 +1,8 @@
 import { ObjectUtils } from '../util/ObjectUtils.js';
 
+import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { QueryBuilder } from './QueryBuilder.js';
 import type { QueryExpressionMap } from './QueryExpressionMap.js';
-import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 
 /**
  * Allows to work with entity relations and perform specific operations with those relations.

@@ -2,12 +2,6 @@ import { MetadataArgsStorage } from '../metadata-args/MetadataArgsStorage.js';
 
 import { EntitySchemaEmbeddedError } from './EntitySchemaEmbeddedError.js';
 
-import type { EntitySchema } from './EntitySchema.js';
-import type { EntitySchemaColumnOptions } from './EntitySchemaColumnOptions.js';
-import type { EntitySchemaEmbeddedColumnOptions } from './EntitySchemaEmbeddedColumnOptions.js';
-import type { EntitySchemaOptions } from './EntitySchemaOptions.js';
-import type { EntitySchemaRelationIdOptions } from './EntitySchemaRelationIdOptions.js';
-import type { EntitySchemaRelationOptions } from './EntitySchemaRelationOptions.js';
 import type { JoinTableMultipleColumnsOptions } from '../decorator/options/JoinTableMultipleColumnsOptions.js';
 import type { JoinTableOptions } from '../decorator/options/JoinTableOptions.js';
 import type { CheckMetadataArgs } from '../metadata-args/CheckMetadataArgs.js';
@@ -23,6 +17,12 @@ import type { RelationMetadataArgs } from '../metadata-args/RelationMetadataArgs
 import type { TableMetadataArgs } from '../metadata-args/TableMetadataArgs.js';
 import type { ColumnMode } from '../metadata-args/types/ColumnMode.js';
 import type { UniqueMetadataArgs } from '../metadata-args/UniqueMetadataArgs.js';
+import type { EntitySchema } from './EntitySchema.js';
+import type { EntitySchemaColumnOptions } from './EntitySchemaColumnOptions.js';
+import type { EntitySchemaEmbeddedColumnOptions } from './EntitySchemaEmbeddedColumnOptions.js';
+import type { EntitySchemaOptions } from './EntitySchemaOptions.js';
+import type { EntitySchemaRelationIdOptions } from './EntitySchemaRelationIdOptions.js';
+import type { EntitySchemaRelationOptions } from './EntitySchemaRelationOptions.js';
 
 /**
  * Transforms entity schema into metadata args storage.

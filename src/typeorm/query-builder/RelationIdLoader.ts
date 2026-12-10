@@ -1,12 +1,12 @@
 import { DriverUtils } from '../driver/DriverUtils.js';
 
-import type { SelectQueryBuilder } from './SelectQueryBuilder.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { DataSource } from '../data-source/DataSource.js';
 import type { TIdentifierQuoting } from '../data-source/DataSourceOptions.js';
 import type { ColumnMetadata } from '../metadata/ColumnMetadata.js';
 import type { RelationMetadata } from '../metadata/RelationMetadata.js';
 import type { QueryRunner } from '../query-runner/QueryRunner.js';
+import type { SelectQueryBuilder } from './SelectQueryBuilder.js';
 
 /**
  * Loads relation ids for the given entities.

@@ -2,7 +2,6 @@ import { randomUUID } from 'crypto';
 
 import oracledb from 'oracledb';
 
-import { DatabaseErrorHandler } from '../../utils/database-error-handler.js';
 import { DEFAULT_RESOURCE_LIMITS } from '../../utils/resource-limits.js';
 import { ServerError } from '../../utils/server-error.js';
 import { SqlIdentifier } from '../../utils/sql-identifier.js';
@@ -10,7 +9,6 @@ import { DatabaseNotify } from '../abstract/database-notify.js';
 
 import { OracleSqlCommand } from './oracle-sql.js';
 
-import type { OracleConnection } from './oracle-connection.js';
 import type { IOracleCqnRefetchPlan } from '../../interfaces/oracle-notify.interfaces.js';
 import type { ILoggerModule } from '../../types/logger.types.js';
 import type {
@@ -18,19 +16,27 @@ import type {
   IOracleNotifyRestoreSettings,
   IOracleOptionsNotify,
   TNotifyCallbackGeneric,
-  TOracleNormilizeOptionsNotify,
+  TOracleNormalizeOptionsNotify,
 } from '../../types/notification.types.js';
+import type { OracleConnection } from './oracle-connection.js';
 
 export class OracleNotify extends DatabaseNotify<
   oracledb.Connection,
   IOracleOptionsNotify
 > {
   private static readonly MAX_ROWIDS_PER_QUERY = 1_000;
+  /** Error for a subscription node-oracledb cannot register in Thin mode. */
+  private static readonly THICK_MODE_REQUIRED_MESSAGE =
+    'Oracle change notifications require node-oracledb Thick mode (set libraryPath, or call oracledb.initOracleClient() before initDatabase()) and the CHANGE NOTIFICATION privilege';
   private readonly subscriptionQueues = new Map<
     string,
     { tail: Promise<void>; size: number }
   >();
   private readonly closingSubscriptionChannels = new Set<string>();
+  private readonly registrationNames = new WeakMap<
+    oracledb.Connection,
+    string
+  >();
   /**
    * Creates an Oracle notification adapter for Continuous Query Notification.
    * @param oracleConnection - single-connection helper used by CQN subscriptions.
@@ -42,7 +48,7 @@ export class OracleNotify extends DatabaseNotify<
     private readonly maxNotificationQueue = DEFAULT_RESOURCE_LIMITS.maxNotificationQueue,
     private readonly maxNotificationRows = DEFAULT_RESOURCE_LIMITS.maxNotificationRows
   ) {
-    super(logger);
+    super(logger, oracleConnection);
   }
   /**
    * Builds the CQN query used to watch package metadata changes.
@@ -71,6 +77,63 @@ export class OracleNotify extends DatabaseNotify<
       packageConditions
     );
   }
+
+  /**
+   * Reads the package names from the rows the package-change CQN query
+   * refetched: the NAME field of every row, matched case-insensitively. Other
+   * fields are ignored. A payload that is not an array of rows, and each row
+   * without a string NAME field, is logged and skipped.
+   * @param payload - rows refetched by the package-change CQN query.
+   * @returns package names in row order, as the rows hold them.
+   * @example
+   * notify.readPackageChangeNotification([{ NAME: 'BILLING' }, { NAME: 'REPORTING' }]);
+   * // ['BILLING', 'REPORTING']
+   */
+  public readPackageChangeNotification(payload: unknown): Array<string> {
+    if (!Array.isArray(payload)) {
+      this.logger.warn(
+        'Ignoring Oracle package notification that is not an array of rows'
+      );
+      return [];
+    }
+    const rows: ReadonlyArray<unknown> = payload;
+    const packageNames: Array<string> = [];
+    for (const row of rows) {
+      const packageName = this.readStringField(row, 'name');
+      if (!packageName) {
+        this.logger.warn(
+          'Ignoring Oracle package notification without a string NAME field'
+        );
+        continue;
+      }
+      packageNames.push(packageName);
+    }
+    return packageNames;
+  }
+
+  /**
+   * Reports whether CQN subscriptions can be registered: node-oracledb
+   * supports them only in Thick mode.
+   * @returns true in Thick mode, false in Thin mode.
+   */
+  public isChangeNotificationSupported(): boolean {
+    return !oracledb.thin;
+  }
+
+  /**
+   * Reads one string field of a notification row, matching the field name
+   * case-insensitively.
+   * @param value - notification row.
+   * @param fieldName - field name in any letter case.
+   * @returns the field value, or null when it is absent or not a string.
+   */
+  private readStringField(value: unknown, fieldName: string): string | null {
+    if (value === null || typeof value !== 'object') return null;
+    const entry = Object.entries(value).find(
+      ([key]) => key.toLowerCase() === fieldName.toLowerCase()
+    );
+    return typeof entry?.[1] === 'string' ? entry[1] : null;
+  }
   /**
    * Unsubscribes one CQN subscription and closes its dedicated connection.
    * Restore attempts and health checks are stopped first. If the connection is
@@ -88,52 +151,23 @@ export class OracleNotify extends DatabaseNotify<
       )
     );
     await Promise.all(
-      channelNames.map((name) => this.closeSubscription(name, true))
+      channelNames.map((name) => this.closeNotificationSubscription(name))
     );
   }
 
-  private async closeSubscription(
+  /**
+   * Releases one Oracle CQN registration on a live connection.
+   * @param channelName - subscription name to unsubscribe.
+   * @param connection - live notification connection.
+   */
+  protected override async unsubscribeNotificationConnection(
     channelName: string,
-    shouldCancelRestore: boolean,
-    shouldDrainCallbacks = true
+    connection: oracledb.Connection
   ): Promise<void> {
-    if (shouldCancelRestore) this.cancelNotificationRestore(channelName);
-    this.stopConnectionHealthCheck(channelName);
-    if (!shouldDrainCallbacks) {
-      await this.performCloseSubscription(channelName, shouldCancelRestore);
-      return;
-    }
-    return this.closeNotificationChannel(channelName, () =>
-      this.performCloseSubscription(channelName, shouldCancelRestore)
+    await connection.unsubscribe(
+      this.registrationNames.get(connection) ?? channelName
     );
-  }
-
-  private async performCloseSubscription(
-    channelName: string,
-    shouldCancelRestore: boolean
-  ): Promise<void> {
-    const connection = this.notificationPool.get(channelName);
-    this.notificationPool.delete(channelName);
-    if (shouldCancelRestore) this.clearNotificationRestoreState(channelName);
-    if (!connection) {
-      this.logger.warn(`No active subscription for channel: ${channelName}`);
-      return;
-    }
-    try {
-      const isConnectionAlive =
-        await this.oracleConnection.isSingleConnectionHealthy(connection, 500);
-      if (isConnectionAlive) await connection.unsubscribe(channelName);
-      this.logger.log(`Unsubscribed from channel: ${channelName}`);
-    } catch (error) {
-      this.logger.error(
-        `Error unsubscribing from channel ${channelName}: ${
-          (error as Error).message
-        }`,
-        (error as Error).stack
-      );
-    } finally {
-      await this.oracleConnection.closeSingleConnection(connection);
-    }
+    this.registrationNames.delete(connection);
   }
 
   protected override beginNotificationQueueClose(
@@ -162,6 +196,8 @@ export class OracleNotify extends DatabaseNotify<
    * @param options - CQN and restore retry options.
    * @returns created subscription name or comma-separated subscription names.
    * @throws ServerError when too many per-operation subscriptions are requested.
+   * @throws ServerError in node-oracledb Thin mode, before a connection is
+   * opened, because CQN needs Thick mode.
    * @throws Error when Oracle subscription registration fails.
    */
   public override async listenNotify<T>(
@@ -183,6 +219,9 @@ export class OracleNotify extends DatabaseNotify<
           'Operations length must be less than 4, use opcode for all operations:  oracledb.CQN_OPCODE_ALL_OPS,'
         );
     }
+    if (!this.isChangeNotificationSupported()) {
+      throw new ServerError(OracleNotify.THICK_MODE_REQUIRED_MESSAGE);
+    }
     return this.trackNotificationRegistration(() =>
       this.registerSubscriptions(sqlCommand, notifyCallback, options)
     );
@@ -197,23 +236,12 @@ export class OracleNotify extends DatabaseNotify<
       const subscriptions: Array<string> = [];
       try {
         for (const operation of options.operations) {
-          const channelName = randomUUID();
-          const connection =
-            await this.oracleConnection.createSingleConnection();
-          const modifyOptions: TOracleNormilizeOptionsNotify = {
+          const modifyOptions: TOracleNormalizeOptionsNotify = {
             ...options,
             operations: operation,
           };
-          const subscription = await this.subscribe(
-            connection,
-            channelName,
-            this.generateOptions(
-              notifyCallback,
-              modifyOptions,
-              sqlCommand,
-              channelName,
-              connection
-            ),
+          const subscription = await this.subscribe<T>(
+            randomUUID(),
             sqlCommand,
             notifyCallback,
             modifyOptions
@@ -228,34 +256,23 @@ export class OracleNotify extends DatabaseNotify<
       }
       return subscriptions.join(', ');
     } else {
-      const channelName = randomUUID();
-      const connection = await this.oracleConnection.createSingleConnection();
-      const modifyOptions = options as TOracleNormilizeOptionsNotify;
-      return this.subscribe(
-        connection,
-        channelName,
-        this.generateOptions<T>(
-          notifyCallback,
-          modifyOptions,
-          sqlCommand,
-          channelName,
-          connection
-        ),
+      return this.subscribe<T>(
+        randomUUID(),
         sqlCommand,
         notifyCallback,
-        modifyOptions
+        options as TOracleNormalizeOptionsNotify
       );
     }
   }
   private generateOptions<T>(
     notifyCallback: (args: TNotifyCallbackGeneric<T>) => void | Promise<void>,
-    settings: TOracleNormilizeOptionsNotify,
+    settings: TOracleNormalizeOptionsNotify,
     sql: string,
     channelName: string,
     connection: oracledb.Connection
   ): oracledb.SubscribeOptions {
     this.parseCqnRefetchPlan(sql);
-    const restoreOptions: TOracleNormilizeOptionsNotify = {
+    const restoreOptions: TOracleNormalizeOptionsNotify = {
       operations: settings.operations,
       qos: settings.qos,
       timeout: settings.timeout,
@@ -291,7 +308,7 @@ export class OracleNotify extends DatabaseNotify<
     client: oracledb.Connection,
     channelName: string,
     subscribeUnionOptions: Omit<oracledb.SubscribeOptions, 'callback'>,
-    restoreOptions: TOracleNormilizeOptionsNotify,
+    restoreOptions: TOracleNormalizeOptionsNotify,
     msg: IOracleNotifyMsg
   ): Promise<void> {
     if (this.closingSubscriptionChannels.has(channelName)) {
@@ -332,32 +349,53 @@ export class OracleNotify extends DatabaseNotify<
     });
   }
   /**
-   * Registers one Oracle CQN subscription on an existing connection.
-   * The connection is stored in the notification pool only after Oracle
-   * confirms the subscription.
-   * @param connection - dedicated Oracle connection.
-   * @param channelName - generated subscription name.
-   * @param subscribeOptions - Oracle subscription options.
+   * Opens a dedicated Oracle connection and registers one CQN subscription on
+   * it. This method owns the connection from the moment it is opened: it is
+   * either published to the notification pool after Oracle confirms the
+   * subscription, or closed here exactly once, whichever step fails - option
+   * building included. Callers never hold the connection themselves.
+   * @param channelName - logical name, kept for the subscription's lifetime.
    * @param sqlCommand - original subscription SQL used for restore.
    * @param notifyCallback - callback to reattach during restore.
    * @param options - normalized CQN and restore retry options.
+   * @param previousConnection - lost connection whose registration may need cleanup.
    * @returns registered subscription name.
    * @throws Error when Oracle subscription registration fails.
    */
   private async subscribe<T>(
-    connection: oracledb.Connection,
     channelName: string,
-    subscribeOptions: oracledb.SubscribeOptions,
     sqlCommand: string,
     notifyCallback: (args: TNotifyCallbackGeneric<T>) => void | Promise<void>,
-    options: TOracleNormilizeOptionsNotify
+    options: TOracleNormalizeOptionsNotify,
+    previousConnection?: oracledb.Connection
   ): Promise<string> {
+    const connection = await this.oracleConnection.createSingleConnection();
+    // Reusing a driver name can keep its old callback or reference a retired OCI subscription.
+    const registrationName = previousConnection ? randomUUID() : channelName;
     let isSubscribed = false;
     try {
       this.assertCanRegisterNotification();
-      await connection.subscribe(channelName, subscribeOptions);
+      if (previousConnection) {
+        await this.releasePreviousRegistration(
+          channelName,
+          previousConnection,
+          connection
+        );
+        this.assertCanRegisterNotification();
+      }
+      await connection.subscribe(
+        registrationName,
+        this.generateOptions<T>(
+          notifyCallback,
+          options,
+          sqlCommand,
+          channelName,
+          connection
+        )
+      );
       isSubscribed = true;
       this.assertCanRegisterNotification();
+      this.registrationNames.set(connection, registrationName);
       this.notificationPool.set(channelName, connection);
       this.markNotificationActive(channelName);
       this.startConnectionHealthCheck({
@@ -390,7 +428,10 @@ export class OracleNotify extends DatabaseNotify<
       }
       const errors: Array<unknown> = [error];
       try {
-        if (isSubscribed) await connection.unsubscribe(channelName);
+        if (isSubscribed) {
+          await connection.unsubscribe(registrationName);
+          this.registrationNames.delete(connection);
+        }
       } catch (unsubscribeError) {
         errors.push(unsubscribeError);
       } finally {
@@ -407,11 +448,32 @@ export class OracleNotify extends DatabaseNotify<
     }
   }
 
+  /** Tries to release an old native registration using the replacement connection. */
+  private async releasePreviousRegistration(
+    channelName: string,
+    previousConnection: oracledb.Connection,
+    replacement: oracledb.Connection
+  ): Promise<void> {
+    const previousName = this.registrationNames.get(previousConnection);
+    if (!previousName) return;
+    try {
+      await replacement.unsubscribe(previousName);
+      this.registrationNames.delete(previousConnection);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Could not release previous Oracle CQN registration for ${channelName}: ${message}`
+      );
+    }
+  }
+
   /**
    * Handles Oracle subscription message.
    * Deregistration or shutdown events trigger restore when the message belongs
    * to the current pooled connection. Change events are expanded by ROWID into
-   * SELECT queries, and fetched rows are passed to the callback.
+   * SELECT queries, and fetched rows are passed to the callback one chunk at a
+   * time. A callback error is logged and does not stop the remaining chunks;
+   * a refetch error ends the event.
    * @param notifyCallback - callback invoked for changed rows.
    * @param client - Oracle connection that received the message.
    * @param channelName - subscription name.
@@ -424,7 +486,7 @@ export class OracleNotify extends DatabaseNotify<
     client: oracledb.Connection,
     channelName: string,
     subscribeUnionOptions: Omit<oracledb.SubscribeOptions, 'callback'>,
-    restoreOptions: TOracleNormilizeOptionsNotify,
+    restoreOptions: TOracleNormalizeOptionsNotify,
     msg: IOracleNotifyMsg
   ): Promise<void> {
     try {
@@ -524,15 +586,19 @@ export class OracleNotify extends DatabaseNotify<
               'Oracle CQN refetch returned more rows than the changed ROWID set'
             );
           }
+          // Refetched rows are table data, not a procedure result, so they are
+          // never read as an error envelope: a watched table may well have
+          // error_code/error_text columns. A callback error is logged and the
+          // remaining chunks are still delivered, as PostgreSQL does per payload.
           try {
-            DatabaseErrorHandler.checkForDatabaseError<T>(changedRows);
             await notifyCallback(changedRows);
           } catch (error) {
             this.logger.error(
-              `Unhandled callback error: ${(error as Error).message}`,
+              `Unhandled notification callback error for channel "${channelName}": ${
+                (error as Error).message
+              }`,
               (error as Error).stack
             );
-            throw error;
           }
         }
       }
@@ -720,46 +786,42 @@ export class OracleNotify extends DatabaseNotify<
     return `SELECT ${plan.projection} FROM ${fromSql} WHERE ${whereSql}`;
   }
 
+  /**
+   * Replaces a lost CQN registration while keeping the caller's channel name.
+   * Closing the lost connection is best effort so a failed close cannot stop recovery.
+   * @param settings - SQL, callback and options of the lost subscription.
+   * @param channelName - subscription name returned to the caller.
+   * @param previousConnection - original connection kept across retries for cleanup.
+   */
   private async restoreSubscription<T>(
     settings: IOracleNotifyRestoreSettings<T>,
-    channelName: string
+    channelName: string,
+    previousConnection: oracledb.Connection | undefined
   ): Promise<void> {
-    let connection: oracledb.Connection | undefined;
     try {
       try {
-        await this.closeSubscription(channelName, false, false);
-        if (this.isNotificationRestoreCancelled(channelName)) return;
-      } catch {
-        const newChannelName = randomUUID();
+        await this.closeNotificationSubscription(channelName, false, false);
+      } catch (error: unknown) {
         this.logger.warn(
-          `Channel name for subscription ${channelName} change to ${newChannelName}`
+          `Could not close lost subscription ${channelName} before restoring it: ${
+            (error as Error).message
+          }`
         );
-        channelName = newChannelName;
       }
       if (this.isNotificationRestoreCancelled(channelName)) return;
-      connection = await this.oracleConnection.createSingleConnection();
-      await this.subscribe(
-        connection,
+      await this.subscribe<T>(
         channelName,
-        this.generateOptions<T>(
-          settings.notifyCallback,
-          settings.options,
-          settings.sqlCommand,
-          channelName,
-          connection
-        ),
         settings.sqlCommand,
         settings.notifyCallback,
-        settings.options
+        settings.options,
+        previousConnection
       );
       if (this.isNotificationRestoreCancelled(channelName)) {
-        await this.closeSubscription(channelName, false, false);
+        await this.closeNotificationSubscription(channelName, false, false);
         return;
       }
     } catch (error: unknown) {
       this.stopConnectionHealthCheck(channelName);
-      if (connection)
-        await this.oracleConnection.closeSingleConnection(connection);
       this.clearNotificationRestoreState(channelName);
       throw error;
     }
@@ -784,11 +846,12 @@ export class OracleNotify extends DatabaseNotify<
     sqlCommand: string,
     channelName: string,
     notifyCallback: (args: TNotifyCallbackGeneric<T>) => void | Promise<void>,
-    options: TOracleNormilizeOptionsNotify,
+    options: TOracleNormalizeOptionsNotify,
     maxRetries = options.maxRetries ?? OracleNotify.RESTORE_MAX_RETRIES,
     retryDelayMs = options.retryDelayMs ?? OracleNotify.RESTORE_RETRY_DELAY_MS,
     currentRetry = OracleNotify.RESTORE_CURRENT_RETRY
   ): Promise<void> {
+    const previousConnection = this.notificationPool.get(channelName);
     await this.restoreNotification<IOracleNotifyRestoreSettings<T>>({
       channelName,
       settings: {
@@ -802,7 +865,8 @@ export class OracleNotify extends DatabaseNotify<
       retryAfterMaxDelayMs:
         options.retryAfterMaxDelayMs ??
         OracleNotify.RESTORE_RETRY_AFTER_MAX_DELAY_MS,
-      restore: (settings) => this.restoreSubscription(settings, channelName),
+      restore: (settings) =>
+        this.restoreSubscription(settings, channelName, previousConnection),
     });
   }
 }

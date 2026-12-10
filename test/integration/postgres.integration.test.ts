@@ -1,7 +1,7 @@
 import pg from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
-import { PostgreUnnamedPortalError } from '../../src/adapters/postgres/postgre-portal-name.js';
+import { PostgresUnnamedPortalError } from '../../src/adapters/postgres/postgres-portal-name.js';
 import { TypeOrmProcedureKit } from '../../src/index.js';
 
 import {
@@ -426,7 +426,7 @@ describe.skipIf(!settings)('PostgreSQL integration', (): void => {
       await kit.initDatabase();
       await expect(
         kit.call(`${procedureSchema}.unnamed_out_cursor`)
-      ).rejects.toThrow(PostgreUnnamedPortalError);
+      ).rejects.toThrow(PostgresUnnamedPortalError);
     } finally {
       await kit.destroy();
       await dropPostgresProcedureFixture(settings!);
@@ -510,21 +510,21 @@ describe.skipIf(!settings)('PostgreSQL integration', (): void => {
           outAccount: null,
         },
       });
-      expect(() =>
+      await expect(
         kit.call(`${procedureSchema}.transform_profiles`, {
           input: { firstName: 'invalid', unknownField: true },
           state: null,
           values: [],
         })
-      ).toThrow('Unknown field "unknownField"');
-      expect(() =>
+      ).rejects.toThrow('Unknown field "unknownField"');
+      await expect(
         kit.call(`${procedureSchema}.consume_profile_array`, { profiles: [] })
-      ).toThrow('PostgreSQL composite arrays are not supported');
-      expect(() =>
+      ).rejects.toThrow('PostgreSQL composite arrays are not supported');
+      await expect(
         kit.call(`${procedureSchema}.consume_nested_profile`, {
           value: { child: { value: 'nested' } },
         })
-      ).toThrow('Nested PostgreSQL composites are not supported');
+      ).rejects.toThrow('Nested PostgreSQL composites are not supported');
 
       const refreshedPayload = {
         input: {
@@ -536,9 +536,9 @@ describe.skipIf(!settings)('PostgreSQL integration', (): void => {
         state: { firstName: 'before refresh' },
         values: ['refreshed array'],
       };
-      expect(() =>
+      await expect(
         kit.call(`${procedureSchema}.transform_profiles`, refreshedPayload)
-      ).toThrow('Unknown field "extraNote"');
+      ).rejects.toThrow('Unknown field "extraNote"');
 
       await withPostgresClient(settings!, async (client) => {
         await client.query(

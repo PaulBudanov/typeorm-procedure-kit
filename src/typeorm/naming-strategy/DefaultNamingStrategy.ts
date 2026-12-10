@@ -1,8 +1,8 @@
 import { RandomGenerator } from '../util/RandomGenerator.js';
 import { camelCase, snakeCase, titleCase } from '../util/StringUtils.js';
 
-import type { NamingStrategyInterface } from './NamingStrategyInterface.js';
 import type { Table } from '../schema-builder/table/Table.js';
+import type { NamingStrategyInterface } from './NamingStrategyInterface.js';
 
 /**
  * Naming strategy that is used by default.

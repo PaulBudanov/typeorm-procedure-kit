@@ -7,6 +7,15 @@ import { shorten } from '../util/StringUtils.js';
 
 import { resolveColumnPath } from './ColumnPathResolver.js';
 
+import type { TFunction } from '../../types/utility.types.js';
+import type { ObjectLiteral } from '../common/ObjectLiteral.js';
+import type { DataSource } from '../data-source/DataSource.js';
+import type { Driver } from '../driver/Driver.js';
+import type { OrderByCondition } from '../find-options/OrderByCondition.js';
+import type { TableMetadataArgs } from '../metadata-args/TableMetadataArgs.js';
+import type { TreeMetadataArgs } from '../metadata-args/TreeMetadataArgs.js';
+import type { SelectQueryBuilder } from '../query-builder/SelectQueryBuilder.js';
+import type { QueryRunner } from '../query-runner/QueryRunner.js';
 import type { CheckMetadata } from './CheckMetadata.js';
 import type { ColumnMetadata } from './ColumnMetadata.js';
 import type { EmbeddedMetadata } from './EmbeddedMetadata.js';
@@ -25,15 +34,6 @@ import type {
 import type { TableType } from './types/TableTypes.js';
 import type { TreeType } from './types/TreeTypes.js';
 import type { UniqueMetadata } from './UniqueMetadata.js';
-import type { TFunction } from '../../types/utility.types.js';
-import type { ObjectLiteral } from '../common/ObjectLiteral.js';
-import type { DataSource } from '../data-source/DataSource.js';
-import type { Driver } from '../driver/Driver.js';
-import type { OrderByCondition } from '../find-options/OrderByCondition.js';
-import type { TableMetadataArgs } from '../metadata-args/TableMetadataArgs.js';
-import type { TreeMetadataArgs } from '../metadata-args/TreeMetadataArgs.js';
-import type { SelectQueryBuilder } from '../query-builder/SelectQueryBuilder.js';
-import type { QueryRunner } from '../query-runner/QueryRunner.js';
 
 /**
  * Contains all entity metadata.

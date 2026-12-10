@@ -6,6 +6,7 @@
     "resolvePackageJsonExports": false,
     "resolvePackageJsonImports": false,
     "outDir": "./dist/cjs",
+    "declarationDir": "./dist/cjs",
     "tsBuildInfoFile": "./.cache/typescript/cjs.tsbuildinfo",
     "verbatimModuleSyntax": false,
     "esModuleInterop": true,

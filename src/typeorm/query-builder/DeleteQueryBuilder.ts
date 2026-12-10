@@ -4,12 +4,12 @@ import { InstanceChecker } from '../util/InstanceChecker.js';
 import { QueryBuilder } from './QueryBuilder.js';
 import { DeleteResult } from './result/DeleteResult.js';
 
-import type { Brackets } from './Brackets.js';
-import type { WhereExpressionBuilder } from './WhereExpressionBuilder.js';
 import type { EntityTarget } from '../common/EntityTarget.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
 import type { DataSource } from '../data-source/DataSource.js';
 import type { QueryRunner } from '../query-runner/QueryRunner.js';
+import type { Brackets } from './Brackets.js';
+import type { WhereExpressionBuilder } from './WhereExpressionBuilder.js';
 
 /**
  * Allows to build complex sql queries in a fashion way and execute those queries.

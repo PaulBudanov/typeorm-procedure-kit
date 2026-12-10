@@ -11,6 +11,7 @@ export type {
   TOracleDbConfig,
   TPostgresDbConfig,
   IDatabaseCredentials,
+  IErrorEnvelopeKeys,
   IResourceLimits,
 } from './config.types.js';
 
@@ -31,7 +32,7 @@ export type {
 export type {
   ICreateNotify,
   INotifyPackageCallbackOracle,
-  INotifyPackageCallbackPostgre,
+  INotifyPackageCallbackPostgres,
   IOracleNotifyMsg,
   IOracleOptionsNotify,
   TNotifyCallbackGeneric,
@@ -40,7 +41,7 @@ export type {
   INotifyRetryOptions,
   INotifyRestoreOptions,
   IOracleNotifyRestoreSettings,
-  IPostgreNotifyRestoreSettings,
+  IPostgresNotifyRestoreSettings,
 } from './notification.types.js';
 
 // Serializer
@@ -67,11 +68,7 @@ export type {
   ISqlQueryLogContext,
   ISqlBindingsObjectReturn,
   ISqlError,
-  IEventBusService,
-  ICollectionStrategy,
-  TMapKey,
   TQueryLogContext,
-  TQueueType,
 } from './utility.types.js';
 
 // Adapter

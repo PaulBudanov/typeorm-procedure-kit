@@ -1,3 +1,4 @@
+import { AsyncResource } from 'node:async_hooks';
 import { Transform } from 'stream';
 
 import { normalizeQueryTimeoutMs } from '../../../utils/query-timeout.js';
@@ -21,7 +22,6 @@ import { OrmUtils } from '../../util/OrmUtils.js';
 import { Query } from '../Query.js';
 import { MetadataTableType } from '../types/MetadataTableType.js';
 
-import type { OracleDriver } from './OracleDriver.js';
 import type { ObjectLiteral } from '../../common/ObjectLiteral.js';
 import type { DataSource } from '../../data-source/DataSource.js';
 import type { SelectQueryBuilder } from '../../query-builder/SelectQueryBuilder.js';
@@ -30,6 +30,7 @@ import type { TableExclusion } from '../../schema-builder/table/TableExclusion.j
 import type { ColumnType } from '../types/ColumnTypes.js';
 import type { IsolationLevel } from '../types/IsolationLevel.js';
 import type { ReplicationMode } from '../types/ReplicationMode.js';
+import type { OracleDriver } from './OracleDriver.js';
 import type oracledb from 'oracledb';
 import type { Readable } from 'stream';
 
@@ -153,6 +154,15 @@ export class OracleQueryRunner extends BaseQueryRunner implements QueryRunner {
     if (queryTimeoutMs !== undefined) {
       connection.callTimeout = queryTimeoutMs;
     }
+  }
+
+  /** Binds the Thick fetch callback to this operation's context before native execution. */
+  private getOperationFetchTypeHandler(
+    oracleLib: Record<string, unknown>
+  ): oracledb.ExecuteOptions['fetchTypeHandler'] {
+    const handler = this.driver.getFetchTypeHandler();
+    if (!handler || oracleLib.thin !== false) return handler;
+    return AsyncResource.bind(handler);
   }
 
   // -------------------------------------------------------------------------
@@ -310,54 +320,59 @@ export class OracleQueryRunner extends BaseQueryRunner implements QueryRunner {
     parameters?: OracleQueryParameters,
     useStructuredResult?: boolean
   ): Promise<unknown> {
-    if (useStructuredResult) {
-      return this.executeQuery(query, parameters, true);
-    }
-    return this.executeQuery(query, parameters);
+    return this.executeQuery(
+      query,
+      parameters,
+      useStructuredResult ?? false,
+      'application'
+    );
   }
 
+  /** Reads native column names and values for a fork-owned catalog query. */
+  private async queryCatalog(
+    query: string,
+    parameters?: OracleQueryParameters
+  ): Promise<unknown> {
+    return this.executeQuery(query, parameters, false, 'catalog');
+  }
+
+  /** Executes a query with shared logging, events, and error handling. */
   private async executeQuery(
     query: string,
     parameters: OracleQueryParameters | undefined,
-    useStructuredResult: true
-  ): Promise<QueryResult>;
-
-  private async executeQuery<T = unknown>(
-    query: string,
-    parameters?: OracleQueryParameters
-  ): Promise<T>;
-
-  private async executeQuery<T = unknown>(
-    query: string,
-    parameters?: OracleQueryParameters,
-    useStructuredResult?: boolean
-  ): Promise<QueryResult | T> {
+    useStructuredResult: boolean,
+    kind: 'application' | 'catalog'
+  ): Promise<unknown> {
     if (this.isReleased) throw new QueryRunnerAlreadyReleasedError();
 
-    await this.connect();
-
-    const databaseConnection = this.databaseConnection;
+    const oracleConnection = await this.connect();
 
     this.driver.connection.logger.logQuery(query, parameters, this);
     await this.broadcaster.broadcast('BeforeQuery', query, parameters);
 
     const broadcasterResult = new BroadcasterResult();
     const queryStartTime = Date.now();
-    const oracleConnection = databaseConnection as oracledb.Connection;
     const maxQueryExecutionTime = this.driver.options.maxQueryExecutionTime;
 
     try {
       const oracleLib = this.driver.oracle as Record<string, unknown>;
+      const fetchTypeHandler =
+        kind === 'application'
+          ? this.getOperationFetchTypeHandler(oracleLib)
+          : undefined;
       const executionOptions = {
         autoCommit: !this.isTransactionActive,
         outFormat: oracleLib.OUT_FORMAT_OBJECT as number,
-        ...(this.driver.getFetchTypeHandler()
-          ? { fetchTypeHandler: this.driver.getFetchTypeHandler() }
-          : {}),
+        ...(fetchTypeHandler ? { fetchTypeHandler } : {}),
       };
 
+      // Thin caches the transformed metadata by SQL text on each connection.
+      const statement =
+        kind === 'catalog' && oracleLib.thin === true
+          ? `/* typeorm catalog */ ${query}`
+          : query;
       const raw = await oracleConnection.execute(
-        query,
+        statement,
         parameters || {},
         executionOptions
       );
@@ -426,7 +441,7 @@ export class OracleQueryRunner extends BaseQueryRunner implements QueryRunner {
       if (useStructuredResult) {
         return result;
       } else {
-        return result.raw as T;
+        return result.raw;
       }
     } catch (err: unknown) {
       const error = err instanceof Error ? err : new Error(String(err));
@@ -466,7 +481,7 @@ export class OracleQueryRunner extends BaseQueryRunner implements QueryRunner {
     }
 
     const oracleLib = this.driver.oracle as Record<string, unknown>;
-    const fetchTypeHandler = this.driver.getFetchTypeHandler();
+    const fetchTypeHandler = this.getOperationFetchTypeHandler(oracleLib);
     const executionOptions = {
       autoCommit: !this.isTransactionActive,
       outFormat: oracleLib.OUT_FORMAT_OBJECT as number,
@@ -589,7 +604,7 @@ export class OracleQueryRunner extends BaseQueryRunner implements QueryRunner {
    * Loads currently using database
    */
   public async getCurrentDatabase(): Promise<string | undefined> {
-    const query = await this.query(
+    const query = await this.queryCatalog(
       `SELECT SYS_CONTEXT('USERENV','DB_NAME') AS "db_name" FROM dual`
     );
     if (Array.isArray(query) && query.length > 0) {
@@ -612,7 +627,7 @@ export class OracleQueryRunner extends BaseQueryRunner implements QueryRunner {
    * Loads currently using database schema
    */
   public async getCurrentSchema(): Promise<string | undefined> {
-    const query = await this.query(
+    const query = await this.queryCatalog(
       `SELECT SYS_CONTEXT('USERENV','CURRENT_SCHEMA') AS "schema_name" FROM dual`
     );
     if (Array.isArray(query) && query.length > 0) {
@@ -634,7 +649,7 @@ export class OracleQueryRunner extends BaseQueryRunner implements QueryRunner {
   public async hasTable(tableOrName: Table | string): Promise<boolean> {
     const { tableName } = this.driver.parseTableName(tableOrName);
     const sql = `SELECT "TABLE_NAME" FROM "USER_TABLES" WHERE "TABLE_NAME" = :1`;
-    const result = await this.query(sql, [tableName]);
+    const result = await this.queryCatalog(sql, [tableName]);
     return Array.isArray(result) && result.length > 0;
   }
 
@@ -647,7 +662,7 @@ export class OracleQueryRunner extends BaseQueryRunner implements QueryRunner {
   ): Promise<boolean> {
     const { tableName } = this.driver.parseTableName(tableOrName);
     const sql = `SELECT "COLUMN_NAME" FROM "USER_TAB_COLS" WHERE "TABLE_NAME" = :1 AND "COLUMN_NAME" = :2`;
-    const result = await this.query(sql, [tableName, columnName]);
+    const result = await this.queryCatalog(sql, [tableName, columnName]);
     return Array.isArray(result) && result.length > 0;
   }
 
@@ -2354,27 +2369,27 @@ export class OracleQueryRunner extends BaseQueryRunner implements QueryRunner {
     try {
       // drop views
       const dropViewsQuery = `SELECT 'DROP VIEW "' || VIEW_NAME || '"' AS "query" FROM "USER_VIEWS"`;
-      const dropViewQueries = (await this.query(dropViewsQuery)) as Array<
-        Record<string, unknown>
-      >;
+      const dropViewQueries = (await this.queryCatalog(
+        dropViewsQuery
+      )) as Array<Record<string, unknown>>;
       await Promise.all(
         dropViewQueries.map((query) => this.query(query.query as string))
       );
 
       // drop materialized views
       const dropMatViewsQuery = `SELECT 'DROP MATERIALIZED VIEW "' || MVIEW_NAME || '"' AS "query" FROM "USER_MVIEWS"`;
-      const dropMatViewQueries = (await this.query(dropMatViewsQuery)) as Array<
-        Record<string, unknown>
-      >;
+      const dropMatViewQueries = (await this.queryCatalog(
+        dropMatViewsQuery
+      )) as Array<Record<string, unknown>>;
       await Promise.all(
         dropMatViewQueries.map((query) => this.query(query.query as string))
       );
 
       // drop tables
       const dropTablesQuery = `SELECT 'DROP TABLE "' || TABLE_NAME || '" CASCADE CONSTRAINTS' AS "query" FROM "USER_TABLES"`;
-      const dropTableQueries = (await this.query(dropTablesQuery)) as Array<
-        Record<string, unknown>
-      >;
+      const dropTableQueries = (await this.queryCatalog(
+        dropTablesQuery
+      )) as Array<Record<string, unknown>>;
       await Promise.all(
         dropTableQueries.map((query) => this.query(query.query as string))
       );
@@ -2426,7 +2441,9 @@ export class OracleQueryRunner extends BaseQueryRunner implements QueryRunner {
       `WHERE "T"."type" IN ('${MetadataTableType.MATERIALIZED_VIEW}', '${MetadataTableType.VIEW}')`;
     if (viewsCondition.length > 0) query += ` AND ${viewsCondition}`;
 
-    const dbViews = (await this.query(query)) as Array<Record<string, unknown>>;
+    const dbViews = (await this.queryCatalog(query)) as Array<
+      Record<string, unknown>
+    >;
     return dbViews.map((dbView) => {
       const parsedName = this.driver.parseTableName(dbView.name as string);
 
@@ -2466,7 +2483,7 @@ export class OracleQueryRunner extends BaseQueryRunner implements QueryRunner {
     if (!tableNames) {
       const tablesSql = `SELECT "TABLE_NAME", "OWNER" FROM "ALL_TABLES"`;
       dbTables.push(
-        ...((await this.query(tablesSql)) as Array<{
+        ...((await this.queryCatalog(tablesSql)) as Array<{
           TABLE_NAME: string;
           OWNER: string;
         }>)
@@ -2496,7 +2513,7 @@ export class OracleQueryRunner extends BaseQueryRunner implements QueryRunner {
         );
       const tablesSql = `SELECT "TABLE_NAME", "OWNER" FROM "ALL_TABLES" WHERE ${tablesCondition}`;
       dbTables.push(
-        ...((await this.query(tablesSql, parameters)) as Array<{
+        ...((await this.queryCatalog(tablesSql, parameters)) as Array<{
           TABLE_NAME: string;
           OWNER: string;
         }>)
@@ -2545,10 +2562,10 @@ export class OracleQueryRunner extends BaseQueryRunner implements QueryRunner {
 
     const [dbColumns, dbIndices, dbForeignKeys, dbConstraints] =
       (await Promise.all([
-        this.query(columnsSql, columnsParameters),
-        this.query(indicesSql, columnsParameters),
-        this.query(foreignKeysSql, columnsParameters),
-        this.query(constraintsSql, columnsParameters),
+        this.queryCatalog(columnsSql, columnsParameters),
+        this.queryCatalog(indicesSql, columnsParameters),
+        this.queryCatalog(foreignKeysSql, columnsParameters),
+        this.queryCatalog(constraintsSql, columnsParameters),
       ])) as [
         Array<Record<string, unknown>>,
         Array<Record<string, unknown>>,
@@ -2731,7 +2748,7 @@ export class OracleQueryRunner extends BaseQueryRunner implements QueryRunner {
                   name: tableColumn.name,
                 });
 
-                const results = (await this.query(
+                const results = (await this.queryCatalog(
                   asExpressionQuery.query,
                   asExpressionQuery.parameters
                 )) as Array<Record<string, unknown>>;

@@ -1,10 +1,6 @@
 import { ServerError } from '../../utils/server-error.js';
 import { ObjectUtils } from '../util/ObjectUtils.js';
 
-import type { RemoveOptions } from './RemoveOptions.js';
-import type { Repository } from './Repository.js';
-import type { SaveOptions } from './SaveOptions.js';
-import type { UpsertOptions } from './UpsertOptions.js';
 import type { DeepPartial } from '../common/DeepPartial.js';
 import type { EntityTarget } from '../common/EntityTarget.js';
 import type { ObjectLiteral } from '../common/ObjectLiteral.js';
@@ -18,6 +14,10 @@ import type { DeleteResult } from '../query-builder/result/DeleteResult.js';
 import type { InsertResult } from '../query-builder/result/InsertResult.js';
 import type { UpdateResult } from '../query-builder/result/UpdateResult.js';
 import type { SelectQueryBuilder } from '../query-builder/SelectQueryBuilder.js';
+import type { RemoveOptions } from './RemoveOptions.js';
+import type { Repository } from './Repository.js';
+import type { SaveOptions } from './SaveOptions.js';
+import type { UpsertOptions } from './UpsertOptions.js';
 
 /**
  * Base abstract entity for all entities, used in ActiveRecord patterns.

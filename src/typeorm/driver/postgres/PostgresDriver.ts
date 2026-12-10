@@ -13,9 +13,8 @@ import { DriverUtils } from '../DriverUtils.js';
 import { normalizeSessionTimeZone } from '../SessionTimeZone.js';
 
 import { PostgresQueryRunner } from './PostgresQueryRunner.js';
+import { PostgresTypeOverrides } from './PostgresTypeOverrides.js';
 
-import type { PostgresConnectionCredentialsOptions } from './PostgresConnectionCredentialsOptions.js';
-import type { PostgresConnectionOptions } from './PostgresConnectionOptions.js';
 import type { ObjectLiteral } from '../../common/ObjectLiteral.js';
 import type { DataSource } from '../../data-source/DataSource.js';
 import type { ColumnMetadata } from '../../metadata/ColumnMetadata.js';
@@ -32,6 +31,8 @@ import type { DataTypeDefaults } from '../types/DataTypeDefaults.js';
 import type { MappedColumnTypes } from '../types/MappedColumnTypes.js';
 import type { ReplicationMode } from '../types/ReplicationMode.js';
 import type { UpsertType } from '../types/UpsertType.js';
+import type { PostgresConnectionCredentialsOptions } from './PostgresConnectionCredentialsOptions.js';
+import type { PostgresConnectionOptions } from './PostgresConnectionOptions.js';
 import type { CustomTypesConfig, FieldDef, Pool, PoolClient } from 'pg';
 import type pg from 'pg';
 
@@ -47,10 +48,6 @@ interface IPostgresTypeRegistry {
   getTypeParser(oid: number): (value: string) => unknown;
 }
 
-interface IPostgresWithTypeOverrides {
-  TypeOverrides: new () => unknown;
-}
-
 function hasMutableTypeParsers(
   value: unknown
 ): value is IMutableCustomTypesConfig {
@@ -60,25 +57,6 @@ function hasMutableTypeParsers(
     'setTypeParser' in value &&
     typeof value.setTypeParser === 'function'
   );
-}
-
-function hasTypeOverridesConstructor(
-  value: unknown
-): value is IPostgresWithTypeOverrides {
-  if (
-    (typeof value !== 'object' && typeof value !== 'function') ||
-    value === null ||
-    !('TypeOverrides' in value) ||
-    typeof value.TypeOverrides !== 'function'
-  )
-    return false;
-
-  try {
-    Reflect.construct(Object, [], value.TypeOverrides);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function isPostgresTypeRegistry(
@@ -151,6 +129,14 @@ export class PostgresDriver implements Driver {
 
   /** Validated session time zone applied through the connection startup packet. */
   public readonly sessionTimeZone?: string;
+
+  private readonly failedBootstrapPools: Array<Pool> = [];
+
+  /** Includes probes that are still closing their pools after a failed startup. */
+  private bootstrapOperations = 0;
+
+  /** Completion of every replica probe, including cleanup after a failed startup. */
+  private replicaBootstrapCompletion?: Promise<void>;
 
   private typeOverrides?: CustomTypesConfig;
   private resultRowTransformer?: (
@@ -421,28 +407,130 @@ export class PostgresDriver implements Driver {
   // -------------------------------------------------------------------------
 
   /**
-   * Performs connection to the database.
-   * Based on pooling options, it can either create connection immediately,
-   * either create a pool and create connection when needed.
+   * Indicates that startup probes or failed pool closures still need this driver.
+   * @internal
+   */
+  public get hasPendingBootstrapCleanup(): boolean {
+    return this.bootstrapOperations > 0 || this.failedBootstrapPools.length > 0;
+  }
+
+  /**
+   * Connects to PostgreSQL and rolls back resources and metadata if startup fails.
    */
   public async connect(): Promise<void> {
-    if (this.options.replication) {
-      this.slaves = await Promise.all(
-        this.options.replication.slaves.map((slave) => {
-          return this.createPool(this.options, slave);
-        })
+    if (this.bootstrapOperations > 0)
+      throw new TypeORMError(
+        'PostgreSQL startup or cleanup is still in progress'
       );
-      this.master = await this.createPool(
-        this.options,
-        this.options.replication.master
-      );
-    } else {
-      this.master = await this.createPool(this.options, this.options);
+
+    this.bootstrapOperations++;
+    try {
+      if (this.failedBootstrapPools.length > 0) await this.disconnect();
+      await this.bootstrapConnection();
+    } finally {
+      this.bootstrapOperations--;
     }
+  }
 
-    if (!this.version || !this.database || !this.searchSchema) {
-      const queryRunner = this.createQueryRunner('master');
+  /**
+   * Waits for outstanding replica probes and retries any remaining pool closure once.
+   * Probes retain the configured PostgreSQL connection timeout behavior.
+   * @throws The cleanup error or an aggregate if retrying multiple pools fails.
+   * @internal
+   */
+  public async finishFailedBootstrapCleanup(): Promise<void> {
+    if (this.replicaBootstrapCompletion) await this.replicaBootstrapCompletion;
+    if (this.failedBootstrapPools.length > 0) await this.disconnect();
+  }
 
+  /** Initializes the configured pools, retaining ownership until startup succeeds. */
+  private async bootstrapConnection(): Promise<void> {
+    const previousMetadata = {
+      version: this.version,
+      database: this.database,
+      searchSchema: this.searchSchema,
+    };
+    const readyPools: Array<Pool> = [];
+    const cleanupErrors: Array<unknown> = [];
+    let hasBootstrapFailed = false;
+    let master: Pool | undefined;
+
+    try {
+      const { replication } = this.options;
+      let slaves: Array<Pool> = [];
+      if (replication) {
+        const probes = replication.slaves.map(async (slave): Promise<Pool> => {
+          this.bootstrapOperations++;
+          try {
+            const pool = await this.createPool(this.options, slave);
+            // A late success still owns a pool even though Promise.all rejected.
+            if (hasBootstrapFailed) {
+              const errors = await this.closeBootstrapPools([pool]);
+              if (errors.length > 0) {
+                this.connection.logger.log(
+                  'warn',
+                  'Failed to close a PostgreSQL replica pool after failed startup. The pool was retained for cleanup.'
+                );
+              }
+            } else {
+              readyPools.push(pool);
+            }
+            return pool;
+          } catch (error: unknown) {
+            if (hasBootstrapFailed && error instanceof AggregateError) {
+              this.connection.logger.log(
+                'warn',
+                'A PostgreSQL replica probe reported additional cleanup errors after failed startup.'
+              );
+            }
+            throw error;
+          } finally {
+            this.bootstrapOperations--;
+          }
+        });
+        this.replicaBootstrapCompletion = Promise.allSettled(probes).then(
+          () => undefined
+        );
+        slaves = await Promise.all(probes);
+      }
+
+      master = await this.createPool(
+        this.options,
+        replication?.master ?? this.options
+      );
+      this.master = master;
+      if (!this.version || !this.database || !this.searchSchema) {
+        await this.loadConnectionMetadata(cleanupErrors);
+      }
+      if (!this.schema) this.schema = this.searchSchema;
+      this.slaves = slaves;
+    } catch (error: unknown) {
+      hasBootstrapFailed = true;
+      if (master) {
+        this.master = undefined;
+        // Attempt the replicas before draining the pool used by the bootstrap runner.
+        readyPools.push(master);
+      }
+      Object.assign(this, previousMetadata);
+      cleanupErrors.push(...(await this.closeBootstrapPools(readyPools)));
+      if (cleanupErrors.length > 0) {
+        throw new AggregateError(
+          [error, ...cleanupErrors],
+          'PostgreSQL connection initialization and cleanup failed',
+          { cause: error }
+        );
+      }
+      throw error;
+    }
+  }
+
+  /** Loads missing bootstrap metadata and releases the reader even if a query fails. */
+  private async loadConnectionMetadata(
+    cleanupErrors: Array<unknown>
+  ): Promise<void> {
+    const queryRunner = this.createQueryRunner('master');
+    let metadataFailure: { error: unknown } | undefined;
+    try {
       if (!this.version) {
         this.version = await queryRunner.getVersion();
       }
@@ -454,13 +542,23 @@ export class PostgresDriver implements Driver {
       if (!this.searchSchema) {
         this.searchSchema = await queryRunner.getCurrentSchema();
       }
+    } catch (error: unknown) {
+      metadataFailure = { error };
+    }
 
+    try {
       await queryRunner.release();
+    } catch (error: unknown) {
+      // A PostgreSQL runner marks itself released before returning its client.
+      // If that callback throws, a later disconnect must not retry a released runner.
+      const index = this.connectedQueryRunners.indexOf(queryRunner);
+      if (queryRunner.isReleased && index !== -1) {
+        this.connectedQueryRunners.splice(index, 1);
+      }
+      if (!metadataFailure) throw error;
+      cleanupErrors.push(error);
     }
-
-    if (!this.schema) {
-      this.schema = this.searchSchema;
-    }
+    if (metadataFailure) throw metadataFailure.error;
   }
 
   public configureResultHandling(
@@ -478,21 +576,7 @@ export class PostgresDriver implements Driver {
   private configureInt8Parsing(parseInt8: boolean | undefined): void {
     if (parseInt8 !== true) return;
 
-    if (!this.typeOverrides) {
-      if (!hasTypeOverridesConstructor(this.postgres))
-        throw new TypeORMError(
-          'PostgreSQL driver does not expose the TypeOverrides capability'
-        );
-      const typeOverrides: unknown = new this.postgres.TypeOverrides();
-      if (!hasMutableTypeParsers(typeOverrides))
-        throw new TypeORMError(
-          'PostgreSQL TypeOverrides does not support setTypeParser'
-        );
-      this.typeOverrides = typeOverrides;
-    }
-
-    const typeOverrides = this.typeOverrides;
-    if (!hasMutableTypeParsers(typeOverrides))
+    if (this.typeOverrides && !hasMutableTypeParsers(this.typeOverrides))
       throw new TypeORMError(
         'Configured PostgreSQL type overrides do not support setTypeParser'
       );
@@ -503,6 +587,8 @@ export class PostgresDriver implements Driver {
         'PostgreSQL driver does not expose the expected type parser registry'
       );
 
+    const typeOverrides =
+      this.typeOverrides ?? new PostgresTypeOverrides(typeRegistry);
     typeOverrides.setTypeParser(
       typeRegistry.builtins.INT8,
       typeRegistry.getTypeParser(typeRegistry.builtins.INT4)
@@ -511,6 +597,7 @@ export class PostgresDriver implements Driver {
       POSTGRES_INT8_ARRAY_OID,
       typeRegistry.getTypeParser(POSTGRES_INT4_ARRAY_OID)
     );
+    this.typeOverrides = typeOverrides;
   }
 
   public transformResultRows(
@@ -761,12 +848,16 @@ export class PostgresDriver implements Driver {
   }
 
   /**
-   * Closes connection with database.
+   * Closes the active pools and retries any pool left by a failed bootstrap.
    */
   public async disconnect(): Promise<void> {
     const master = this.master;
     const slaves = [...this.slaves];
-    if (!master && slaves.length === 0) {
+    if (
+      !master &&
+      slaves.length === 0 &&
+      this.failedBootstrapPools.length === 0
+    ) {
       throw new ConnectionIsNotSetError('postgres');
     }
 
@@ -790,6 +881,9 @@ export class PostgresDriver implements Driver {
       }
     }
     this.slaves = failedSlaves;
+    errors.push(
+      ...(await this.closeBootstrapPools(this.failedBootstrapPools.splice(0)))
+    );
 
     if (errors.length === 1) throw errors[0];
     if (errors.length > 1) {
@@ -1564,7 +1658,7 @@ export class PostgresDriver implements Driver {
   }
 
   /**
-   * Creates a new connection pool for a given database credentials.
+   * Creates a pool and owns its cleanup until the initial connection probe passes.
    */
   protected async createPool(
     options: PostgresConnectionOptions,
@@ -1609,21 +1703,34 @@ export class PostgresDriver implements Driver {
           Attaching an error handler to pool errors is essential, as, otherwise, errors raised will go unhandled and
           cause the hosting app to crash.
          */
-    pool.on('error', poolErrorHandler);
+    try {
+      pool.on('error', poolErrorHandler);
+      await this.probePool(pool, options.logNotifications);
+    } catch (error: unknown) {
+      const cleanupErrors = await this.closeBootstrapPools([pool]);
+      if (cleanupErrors.length > 0) {
+        throw new AggregateError(
+          [error, ...cleanupErrors],
+          'PostgreSQL pool probe and cleanup failed',
+          { cause: error }
+        );
+      }
+      throw error;
+    }
+    return pool;
+  }
 
-    return new Promise((ok, fail) => {
-      pool.connect(
-        (
-          err: Error | undefined,
-          client: pg.PoolClient | undefined,
-          done: (release?: pg.PoolClient['release']) => void
-        ) => {
-          if (err || !client) {
-            fail(err);
-            return;
-          }
+  /** Checks out a client, installs optional listeners and returns it to the pool. */
+  private probePool(pool: Pool, logNotifications?: boolean): Promise<void> {
+    return new Promise((resolve, reject) => {
+      pool.connect((error, client, release) => {
+        if (error || !client) {
+          reject(error);
+          return;
+        }
 
-          if (options.logNotifications) {
+        try {
+          if (logNotifications) {
             client.on('notice', (msg: unknown) => {
               const message = msg as Record<string, unknown>;
               if (message) this.connection.logger.log('info', message.message);
@@ -1637,11 +1744,52 @@ export class PostgresDriver implements Driver {
                 );
             });
           }
-          done();
-          ok(pool);
+        } catch (setupError: unknown) {
+          try {
+            release(true);
+          } catch (releaseError: unknown) {
+            reject(
+              new AggregateError(
+                [setupError, releaseError],
+                'PostgreSQL pool client setup and release failed',
+                { cause: setupError }
+              )
+            );
+            return;
+          }
+          reject(setupError);
+          return;
         }
-      );
+
+        try {
+          release();
+          resolve();
+        } catch (releaseError: unknown) {
+          reject(releaseError);
+        }
+      });
     });
+  }
+
+  /** Drains startup pools in order and keeps failed closures out of query routing. */
+  private async closeBootstrapPools(
+    pools: ReadonlyArray<Pool>
+  ): Promise<Array<unknown>> {
+    const errors: Array<unknown> = [];
+    this.bootstrapOperations++;
+    try {
+      for (const pool of pools) {
+        try {
+          await this.endPool(pool);
+        } catch (error: unknown) {
+          this.failedBootstrapPools.push(pool);
+          errors.push(error);
+        }
+      }
+    } finally {
+      this.bootstrapOperations--;
+    }
+    return errors;
   }
 
   /**
@@ -1652,6 +1800,11 @@ export class PostgresDriver implements Driver {
       await this.connectedQueryRunners[0]!.release();
     }
 
+    await this.endPool(pool);
+  }
+
+  /** Drains the clients of one pool after its borrowers have released them. */
+  private async endPool(pool: Pool): Promise<void> {
     return new Promise<void>((ok, fail) => {
       const end = pool.end as
         | ((callback?: (err?: Error) => void) => void)

@@ -17,13 +17,13 @@ export type {
   ICreateNotify,
   INotifyHealthCheckOptions,
   INotifyPackageCallbackOracle,
-  INotifyPackageCallbackPostgre,
+  INotifyPackageCallbackPostgres,
   INotifyRestoreOptions,
   INotifyRetryOptions,
   IOracleNotifyMsg,
   IOracleNotifyRestoreSettings,
   IOracleOptionsNotify,
-  IPostgreNotifyRestoreSettings,
+  IPostgresNotifyRestoreSettings,
 } from './notification.interfaces.js';
 export type {
   IProcedureArgumentBase,
@@ -45,8 +45,6 @@ export type {
 } from './typeorm-extend.interfaces.js';
 export type {
   IBindingsObjectReturn,
-  ICollectionStrategy,
-  IEventBusService,
   IProcedureBindingLogItem,
   IProcedureOutBinding,
   IProcedureQueryLogContext,

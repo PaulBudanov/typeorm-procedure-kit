@@ -1,93 +1,95 @@
 # typeorm-procedure-kit
 
-Enterprise-TypeORM-Toolkit fuer Oracle und PostgreSQL.
+Rufen Sie gespeicherte Prozeduren in Oracle-PL/SQL-Paketen und PostgreSQL-Schemas aus Node.js und TypeScript über ihren Namen auf. Beim Start liest das Kit die Argumentmetadaten der konfigurierten Prozeduren. Übergeben Sie Argumente nach Namen oder Position. Als Ergebnis erhalten Sie REF-CURSOR-Zeilen und `OUT`-Werte in einfachen Objekten.
 
-Streng typisierte Repositories, gespeicherte Prozeduren, Entity-Vererbung fuer
-mehrere Datenbanken, Raw-SQL-Orchestrierung, Datenbank-Benachrichtigungen,
-Serializer und eine erweiterte, gebuendelte TypeORM-kompatible Runtime.
+Das Kit führt auch parametrisiertes SQL in Transaktionen aus, empfängt Benachrichtigungen über Datenbankänderungen und enthält ein NestJS-Modul sowie ein TypeORM-kompatibles ORM für Oracle und PostgreSQL.
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="npm version" src="https://img.shields.io/npm/v/typeorm-procedure-kit?color=cb3837&logo=npm"></a>
-  <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="npm downloads" src="https://img.shields.io/npm/dm/typeorm-procedure-kit?color=2f9e44&logo=npm"></a>
-  <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="types included" src="https://img.shields.io/npm/types/typeorm-procedure-kit?color=3178c6&logo=typescript"></a>
-  <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="node version" src="https://img.shields.io/node/v/typeorm-procedure-kit?color=339933&logo=node.js"></a>
-  <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/blob/master/LICENSE.md"><img alt="license" src="https://img.shields.io/npm/l/typeorm-procedure-kit?color=0ea5e9"></a>
+  <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="npm-Version" src="https://img.shields.io/npm/v/typeorm-procedure-kit?color=cb3837&logo=npm"></a>
+  <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="TypeScript-Typen enthalten" src="https://img.shields.io/npm/types/typeorm-procedure-kit?color=3178c6&logo=typescript"></a>
+  <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="Node.js-Versionen" src="https://img.shields.io/node/v/typeorm-procedure-kit?color=339933&logo=node.js"></a>
+  <a href="../LICENSE.md"><img alt="Lizenz" src="https://img.shields.io/npm/l/typeorm-procedure-kit?color=0ea5e9"></a>
+  <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml"><img alt="CI-Workflow" src="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml/badge.svg"></a>
+  <a href="#unterstützte-versionen"><img alt="Oracle und PostgreSQL" src="https://img.shields.io/badge/databases-Oracle%20%7C%20PostgreSQL-336791"></a>
+  <a href="#nestjs-integration"><img alt="NestJS 10 und 11" src="https://img.shields.io/badge/NestJS-10%20%7C%2011-e0234e?logo=nestjs"></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml"><img alt="CI" src="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml/badge.svg"></a>
-  <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/release.yml"><img alt="release" src="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/release.yml/badge.svg"></a>
-  <a href="https://github.com/PaulBudanov/typeorm-procedure-kit"><img alt="last commit" src="https://img.shields.io/github/last-commit/PaulBudanov/typeorm-procedure-kit?color=64748b&logo=github"></a>
-</p>
+## Übersetzungen
 
-## Uebersetzungen
+[English](../README.md) · [Русский](README.ru.md) · [Deutsch](README.de.md) · [中文](README.zh.md)
 
-- [English](https://github.com/PaulBudanov/typeorm-procedure-kit/blob/master/README.md)
-- [Русский](https://github.com/PaulBudanov/typeorm-procedure-kit/blob/master/docs/README.ru.md)
-- [Deutsch](https://github.com/PaulBudanov/typeorm-procedure-kit/blob/master/docs/README.de.md)
-- [中文](https://github.com/PaulBudanov/typeorm-procedure-kit/blob/master/docs/README.zh.md)
+## Inhalt
 
----
+- [Funktionen](#funktionen)
+- [Unterstützte Versionen](#unterstützte-versionen) und [Installation](#installation)
+- [Schnellstart](#schnellstart) für [PostgreSQL](#schnellstart-mit-postgresql) und [Oracle](#schnellstart-mit-oracle)
+- [Upgrade auf v4](#upgrade-auf-v4)
+- [Konfiguration](#konfiguration) und [unterstützte Datenbanken](#unterstützte-datenbanken)
+- [Gespeicherte Prozeduren](#gespeicherte-prozeduren) und [SQL-Transaktionen](#transaktionen-mit-direktem-sql)
+- [Benachrichtigungen](#benachrichtigungen) und [Serialisierer](#serialisierer)
+- [NestJS-Integration](#nestjs-integration) und [mitgeliefertes ORM](#mitgelieferte-typeorm-kompatible-api)
+- [Häufige Fragen](#häufige-fragen) und [häufige Fehler](#häufige-fehler)
 
-## Warum dieses Paket existiert
+## Funktionen
 
-TypeORM funktioniert gut fuer CRUD-orientierte Anwendungen. Enterprise-
-Datenbanksysteme brauchen aber oft zusaetzliche Funktionen rund um gespeicherte
-Prozeduren, Package-Metadaten, Oracle/PostgreSQL-Dual-Deployments,
-notification-driven Synchronisation und datenbankspezifische Entity-Varianten.
+- **Gespeicherte Prozeduren nach Namen aufrufen.** `db.call('billing.find_invoices', { customer_id: 42 })` bindet die Argumente anhand der Metadaten der Prozedur.
+- **Cursorzeilen und `OUT`-Werte lesen.** Oracle-`SYS_REFCURSOR`- und PostgreSQL-`refcursor`-Argumente liefern Zeilen. Cursorzeilen und weitere `OUT`-/`IN OUT`-Werte stehen getrennt in `outBinds` zur Verfügung.
+- **Strukturierte Werte binden.** Für PL/SQL-`RECORD`-Argumente aus einer Oracle-Paketspezifikation und für benannte PostgreSQL-Verbundtypen verwenden Sie einfache Objekte.
+- **Parametrisiertes SQL ausführen.** `db.callSqlTransaction()` akzeptiert in beiden Datenbanken benannte Platzhalter. Für Transaktionen und Fehler gelten dieselben Regeln wie für Prozeduraufrufe.
+- **Änderungen überwachen.** PostgreSQL `LISTEN/NOTIFY` und Oracle Continuous Query Notification (CQN) im Thick-Modus nutzen dedizierte Verbindungen mit Zustandsprüfungen und Wiederherstellung. Benachrichtigungen können die Prozedurmetadaten aktualisieren.
+- **NestJS und das mitgelieferte ORM verwenden.** Das Paket enthält ein NestJS-Modul, einen [auf TypeORM 0.3.28 basierenden Fork](TYPEORM_FORK.md) und Dekoratoren für datenbankspezifische Entitätsvarianten. ESM, CommonJS und TypeScript-Deklarationen sind enthalten. Für Veröffentlichungen auf npm ist ein Herkunftsnachweis konfiguriert.
 
-`typeorm-procedure-kit` erhaelt eine TypeORM-kompatible Developer Experience und
-ergaenzt:
+## Einsatzbereich
 
-- metadata-aware Aufrufe von Oracle Packages und PostgreSQL Schema Procedures;
-- Raw-SQL-Ausfuehrung ueber denselben Transaction- und Error-Handling-Flow;
-- PostgreSQL `LISTEN/NOTIFY` und Oracle Continuous Query Notification;
-- dynamic procedure metadata refresh nach Aenderungen an Database Objects;
-- gemeinsame Naming/Case-Regeln fuer native rows und ORM column names;
-- serializers fuer database result values;
-- eine gebuendelte TypeORM-kompatible API mit Fokus auf Oracle und PostgreSQL;
-- entity extension decorators und repository helpers fuer datenbankspezifische
-  entity targets.
+Das Kit eignet sich für Node.js- oder NestJS-Dienste, die vorhandene Oracle- oder PostgreSQL-Prozeduren aufrufen und eine einheitliche API für Argumente, Cursorergebnisse und die Schreibweise von Ausgabeschlüsseln benötigen. Mit datenbankspezifischen Entitätsvarianten kann dieselbe API in Installationen mit beiden Datenbanken verwendet werden.
 
-## Vergleich mit upstream TypeORM
+## Umfang und Einschränkungen
 
-| Faehigkeit                             | TypeORM           | typeorm-procedure-kit |
-| -------------------------------------- | ----------------- | --------------------- |
-| Stored procedure metadata              | Teilweise/manuell | Eingebaut             |
-| Oracle + PostgreSQL enterprise support | Begrenzt          | Fokussiert            |
-| Strenge repository typing              | Teilweise         | Erweitert             |
-| Multi-database entity inheritance      | Nein              | Ja                    |
-| LISTEN/NOTIFY + Oracle CQN             | Nein              | Ja                    |
-| Runtime metadata refresh               | Nein              | Ja                    |
-| Database-specific repositories         | Manuell           | Eingebaut             |
+- Das mitgelieferte ORM unterstützt Oracle und PostgreSQL. `call()` lädt Oracle-Prozeduren aus PL/SQL-Paketen im aktuellen Schema und PostgreSQL-Prozeduren aus den konfigurierten Schemas. Verwenden Sie für Datenbankfunktionen [direktes SQL](#transaktionen-mit-direktem-sql).
+- Jeder Aufruf von `call()` oder `callSqlTransaction()` verwendet eine eigene Transaktion. Fassen Sie mehrere Anweisungen mit der Transaktions-API der mitgelieferten DataSource zusammen.
+- Geben Sie die TypeScript-Typen für Zeilen, Eingaben und Ausgaben selbst an. Das Kit liest beim Start die Metadaten der Datenbank.
+- Unter [Gespeicherte Prozeduren](#gespeicherte-prozeduren) stehen die unterstützten strukturierten Argumente. Die Voraussetzungen für den Thick-Modus stehen unter [Oracle CQN](#oracle-continuous-query-notification).
+- Das mitgelieferte ORM enthält Laufzeit-APIs für Schema und Migrationen. Details zur CLI und zur Kompatibilität mit Upstream finden Sie in der [Dokumentation zur Wartung des Forks](TYPEORM_FORK.md).
 
-## Anforderungen
+## Vergleich
 
-- Node.js `>=20`
-- Die veroeffentlichten ESM- und CJS-Builds verwenden ES2022 als Target. Das npm
-  package enthaelt weder source maps noch declaration maps.
-- TypeScript mit aktivierten decorators bei Verwendung von entity decorators
-- PostgreSQL driver: `pg`
-- Oracle driver: `oracledb`
-- Optionale PostgreSQL streaming dependency: `pg-query-stream`
-- Optionale NestJS peer dependency: `@nestjs/common`
-  (`^10.4.16 || ^11.0.16`)
+| Aufgabe                | `oracledb` oder `pg` direkt                                                                                                                              | Upstream-TypeORM                              | `typeorm-procedure-kit`                                                                           |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Prozedur aufrufen      | PL/SQL-Block oder `CALL`-Anweisung schreiben und Bindungswerte angeben                                                                                   | Anweisung über `DataSource.query()` ausführen | Name und Argumente an `db.call()` übergeben                                                       |
+| Cursorergebnisse lesen | Oracle liefert ein ResultSet, das gelesen und geschlossen werden muss. PostgreSQL verwendet `FETCH` mit einem benannten Portal in derselben Transaktion. | Cursor-API der jeweiligen Datenbank verwenden | Zusammengeführte Zeilen in `result.rows` und einzelne Cursorergebnisse in `result.outBinds` lesen |
+| ORM                    | Treiber stellen Datenbank-APIs bereit                                                                                                                    | Eigene Laufzeit und CLI von TypeORM           | Mitgelieferte Laufzeit auf Basis von TypeORM 0.3 mit Adaptern für Oracle und PostgreSQL           |
+
+## Unterstützte Versionen
+
+| Komponente                   | Voraussetzung                                                                                               | Prüfungen im Repository                                   |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Node.js                      | `>=20`                                                                                                      | CI-Matrix für 20, 22 und 24                               |
+| PostgreSQL-Treiber `pg`      | `^8.5.1`                                                                                                    | Integrationstests mit 8.x aus der Lockdatei               |
+| Oracle-Treiber `oracledb`    | `^6.0.0 \|\| ^7.0.0`                                                                                        | Oracle-Integrationstests mit 7.x im Thin- und Thick-Modus |
+| `@nestjs/common` (optional)  | `^10.4.16 \|\| ^11.0.16`                                                                                    | Matrix für die Paketnutzung mit NestJS 10 und 11          |
+| `pg-query-stream` (optional) | `^4.12.0`                                                                                                   | PostgreSQL-Streaming-APIs                                 |
+| PostgreSQL                   | Prozeduren ab Version 11, reine `OUT`-Parameter ab Version 14                                               | Integrationstests mit PostgreSQL 16                       |
+| Oracle Database              | PL/SQL-`RECORD`-Argumente ab 12.1. Clientinitiierte CQN benötigt Oracle Database und Oracle Client ab 19.4. | Integrationstests mit Oracle Database Free 23.26          |
+
+Die veröffentlichten ESM- und CommonJS-Builds verwenden ES2022 als Ziel. Aktivieren Sie TypeScript-Dekoratoren, wenn Sie Entitätsdekoratoren verwenden. Installieren Sie `@nestjs/core`, wenn Ihre Anwendung NestJS verwendet.
 
 ## Installation
 
-```bash
-npm install typeorm-procedure-kit
-```
+Installieren Sie das Kit zusammen mit dem Treiber Ihrer Datenbank.
 
-Installieren Sie den driver fuer Ihre Datenbank:
+PostgreSQL
 
 ```bash
-npm install pg
-npm install oracledb
+npm install typeorm-procedure-kit pg
 ```
 
-Installieren Sie `pg-query-stream` nur, wenn Sie PostgreSQL streaming APIs wie
-`SelectQueryBuilder.stream()` oder `QueryRunner.stream()` verwenden.
+Oracle
+
+```bash
+npm install typeorm-procedure-kit oracledb@7
+```
+
+Installieren Sie `pg-query-stream`, wenn Sie PostgreSQL-Streaming-APIs wie `SelectQueryBuilder.stream()` oder `QueryRunner.stream()` verwenden.
 
 ```bash
 npm install pg-query-stream
@@ -95,56 +97,162 @@ npm install pg-query-stream
 
 ## Schnellstart
 
-Dieses minimale PostgreSQL-Beispiel initialisiert das Kit, ruft eine konfigurierte
-procedure auf und gibt Ressourcen wieder frei:
+Führen Sie das SQL mit dem Datenbankkonto aus, mit dem sich Ihre Anwendung verbindet. Die Beispiele legen eine Rechnung für Kunde 42 an und lesen sie aus. Verwenden Sie ein neues Entwicklungsschema und setzen Sie die Verbindungsdaten Ihrer Datenbank ein.
+
+### Schnellstart mit PostgreSQL
+
+```sql
+CREATE SCHEMA billing;
+
+CREATE TABLE billing.invoices (
+  invoice_id integer PRIMARY KEY,
+  customer_id integer NOT NULL,
+  status text NOT NULL
+);
+
+INSERT INTO billing.invoices VALUES (1, 42, 'paid');
+
+CREATE PROCEDURE billing.find_invoices(
+  IN p_customer_id integer,
+  INOUT p_invoices refcursor
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  OPEN p_invoices FOR
+    SELECT invoice_id, status FROM billing.invoices
+    WHERE customer_id = p_customer_id;
+END;
+$$;
+```
+
+Für das weggelassene `INOUT refcursor`-Argument vergibt das Kit einen Portalnamen. Es liest die Zeilen und schließt das Portal innerhalb derselben Transaktion.
 
 ```ts
 import { TypeOrmProcedureKit } from 'typeorm-procedure-kit';
-import type { IModuleConfig, ILoggerModule } from 'typeorm-procedure-kit';
 
-const logger: ILoggerModule = {
-  error: console.error,
-  log: console.log,
-  warn: console.warn,
-};
-
-const settings: IModuleConfig = {
-  logger: { module: logger },
+const db = new TypeOrmProcedureKit({
+  logger: { module: console },
   config: {
     type: 'postgres',
-    parseInt8AsNumber: true,
+    parseInt8AsNumber: false,
     master: {
       host: 'localhost',
       port: 5432,
       username: 'app',
-      password: 'secret',
+      password: process.env.POSTGRES_PASSWORD ?? '',
       database: 'app_db',
     },
-    poolSize: 10,
+    poolSize: 2,
     packagesSettings: {
       packages: ['billing'],
-      procedureObjectList: {
-        findInvoices: 'billing.find_invoices',
-      },
+      procedureObjectList: { findInvoices: 'billing.find_invoices' },
     },
   },
-};
+});
 
-const db = new TypeOrmProcedureKit(settings);
-
-await db.initDatabase();
+type InvoiceRow = { invoiceId: number; status: string };
+type InvoiceResult = { pInvoices: Array<InvoiceRow> };
 
 try {
-  const result = await db.call<{ invoiceId: number }>('billing.find_invoices', {
-    customerId: 42,
-  });
-  console.log(result.rows, result.outBinds);
+  await db.initDatabase();
+  const result = await db.call<
+    InvoiceRow,
+    { customer_id: number },
+    InvoiceResult
+  >('billing.find_invoices', { customer_id: 42 });
+
+  console.log(result.rows); // [{ invoiceId: 1, status: 'paid' }]
+  console.log(result.outBinds.pInvoices); // [{ invoiceId: 1, status: 'paid' }]
 } finally {
   await db.destroy();
 }
 ```
 
-## Import Entry Points
+### Schnellstart mit Oracle
+
+Führen Sie die Paketdefinitionen in SQL\*Plus, SQLcl oder einem anderen Client aus, der `/` als Trennzeichen für PL/SQL-Anweisungen unterstützt.
+
+```sql
+CREATE TABLE invoices (
+  invoice_id NUMBER(10) PRIMARY KEY,
+  customer_id NUMBER(10) NOT NULL,
+  status VARCHAR2(20) NOT NULL
+);
+
+INSERT INTO invoices VALUES (1, 42, 'paid');
+COMMIT;
+
+CREATE OR REPLACE PACKAGE billing AS
+  PROCEDURE find_invoices(
+    p_customer_id IN NUMBER,
+    p_invoices OUT SYS_REFCURSOR,
+    p_invoice_count OUT NUMBER
+  );
+END billing;
+/
+
+CREATE OR REPLACE PACKAGE BODY billing AS
+  PROCEDURE find_invoices(
+    p_customer_id IN NUMBER,
+    p_invoices OUT SYS_REFCURSOR,
+    p_invoice_count OUT NUMBER
+  ) IS
+  BEGIN
+    OPEN p_invoices FOR
+      SELECT invoice_id, status FROM invoices
+      WHERE customer_id = p_customer_id;
+    SELECT COUNT(*) INTO p_invoice_count FROM invoices
+      WHERE customer_id = p_customer_id;
+  END find_invoices;
+END billing;
+/
+```
+
+`master.database` gibt den Oracle-Servicenamen an. Das Kit bindet `OUT SYS_REFCURSOR` und das skalare `OUT`-Argument anhand der Paketmetadaten.
+
+```ts
+import { TypeOrmProcedureKit } from 'typeorm-procedure-kit';
+
+const db = new TypeOrmProcedureKit({
+  logger: { module: console },
+  config: {
+    type: 'oracle',
+    master: {
+      host: 'localhost',
+      port: 1521,
+      username: 'app',
+      password: process.env.ORACLE_PASSWORD ?? '',
+      database: 'FREEPDB1',
+    },
+    poolSize: 2,
+    packagesSettings: {
+      packages: ['billing'],
+      procedureObjectList: { findInvoices: 'billing.find_invoices' },
+    },
+  },
+});
+
+type InvoiceRow = { invoiceId: number; status: string };
+type InvoiceResult = { pInvoices: Array<InvoiceRow>; pInvoiceCount: number };
+
+try {
+  await db.initDatabase();
+  const result = await db.call<
+    InvoiceRow,
+    { customer_id: number },
+    InvoiceResult
+  >('billing.find_invoices', { customer_id: 42 });
+
+  console.log(result.rows); // [{ invoiceId: 1, status: 'paid' }]
+  console.log(result.outBinds.pInvoices); // [{ invoiceId: 1, status: 'paid' }]
+  console.log(result.outBinds.pInvoiceCount); // 1
+} finally {
+  await db.destroy();
+}
+```
+
+## Importpfade
 
 ```ts
 import { TypeOrmProcedureKit } from 'typeorm-procedure-kit';
@@ -163,22 +271,18 @@ import {
 } from 'typeorm-procedure-kit/typeorm-extend';
 ```
 
-| Import path                            | Verwendung                                                                      |
-| -------------------------------------- | ------------------------------------------------------------------------------- |
-| `typeorm-procedure-kit`                | `TypeOrmProcedureKit`, public types, constants, utilities                       |
-| `typeorm-procedure-kit/nestjs`         | NestJS module, service, method injection decorators                             |
-| `typeorm-procedure-kit/typeorm`        | Bundled TypeORM-compatible decorators, DataSource, repositories, query builders |
-| `typeorm-procedure-kit/typeorm-extend` | Entity metadata extension decorators und database-specific repository helpers   |
+| Importpfad                             | Verwendung                                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `typeorm-procedure-kit`                | `TypeOrmProcedureKit`, öffentliche Typen, Konstanten und Hilfsfunktionen                         |
+| `typeorm-procedure-kit/nestjs`         | NestJS-Modul, Dienst und Dekoratoren zur Methodeninjektion                                       |
+| `typeorm-procedure-kit/typeorm`        | Mitgelieferte TypeORM-kompatible Dekoratoren, DataSource, Repositorys und QueryBuilder           |
+| `typeorm-procedure-kit/typeorm-extend` | Dekoratoren für erweiterte Entitätsmetadaten und datenbankspezifische Repository-Hilfsfunktionen |
 
-Fuer Entities, die von diesem Paket verwaltet werden, importieren Sie TypeORM
-APIs aus `typeorm-procedure-kit/typeorm`. Das Paket enthaelt die
-TypeORM-kompatible API, die es intern verwendet.
+Importieren Sie für Entitäten, die dieses Paket verwaltet, die TypeORM-APIs aus `typeorm-procedure-kit/typeorm`. Damit verwenden Sie dieselbe TypeORM-kompatible API wie das Paket intern.
 
 ## Migration von TypeORM
 
-Minimaler Migrationspfad:
-
-Imports ersetzen:
+Beginnen Sie mit dem Austausch der Importe.
 
 ```ts
 // before
@@ -188,47 +292,46 @@ import { Entity, Column } from 'typeorm';
 import { Entity, Column } from 'typeorm-procedure-kit/typeorm';
 ```
 
-Danach schrittweise erweiterte Funktionen einsetzen:
+Anschließend können Sie die erweiterten Funktionen schrittweise übernehmen.
 
-- stored procedures;
-- repository helpers;
-- multi-database entity inheritance;
-- notification infrastructure;
-- serializer pipeline;
-- database-specific repositories.
+- Gespeicherte Prozeduren
+- Repository-Hilfsfunktionen
+- Entitätsvererbung für mehrere Datenbanken
+- Benachrichtigungen
+- Serialisierung
+- Datenbankspezifische Repositorys
 
-Das Paket erhaelt eine TypeORM-kompatible Developer Experience und erweitert die
-Runtime um Oracle/PostgreSQL-fokussierte Workflows und strengere Typisierung.
+Die API bleibt mit TypeORM vertraut und ergänzt den Zugriff auf Oracle und PostgreSQL sowie eine strengere Typisierung.
 
-## Upgrade auf v3
+## Upgrade auf v4
 
-Lesen Sie vor dem Upgrade den
-[v3-Migrationsleitfaden](https://github.com/PaulBudanov/typeorm-procedure-kit/blob/master/docs/MIGRATION_V3.md).
-Die wichtigsten breaking changes sind:
+Lesen Sie vor dem Upgrade die [Migrationsanleitung für v4](MIGRATION_V4.md).
 
-- `call()` liefert `{ rows, outBinds }` statt nur eines row arrays;
-- serializer strategies erhalten `{ serializerType, value, context }`;
-- die default temporal serializers sind opt-in und verwenden neue, explizite
-  Formate einschliesslich `TIMESTAMP_LTZ`;
-- `sessionTimeZone` ist validiert und hat den default `UTC`;
-- `@nestjs/core` ist kein peer dependency dieses Pakets mehr.
+- Doppelte Ausgabespaltennamen führen bei `call()` und `callSqlTransaction()` zu einer Ablehnung. Direkte DataSource- und ORM-Abfragen protokollieren eine Warnung und liefern weiterhin Ergebnisse. Bei Oracle setzt diese Prüfung node-oracledb 6.9.0 oder neuer voraus.
+- Zwei Aliasnamen für dasselbe Prozedurargument, etwa `amount` und `p_amount`, werden abgelehnt. Kopieren Sie Werte aus DTO-Gettern in eigene Eigenschaften. Bei direktem SQL wird Groß- und Kleinschreibung für Platzhalternamen ignoriert. Für jeden Platzhalter muss eine eigene Eigenschaft vorhanden sein. Ein explizites `undefined` bindet SQL `NULL`.
+- Kit-Methoden mit Promise-Rückgabe melden auch Fehler des Lebenszyklus über eine abgelehnte Promise.
+- Oracle-Serialisierer werden auch auf unterstützte skalare `OUT`- und `IN OUT`-Argumente angewendet. Die Serialisierer `CHAR` und `VARCHAR` erhalten abgefragte Spalten vom Typ `NCHAR` beziehungsweise `NVARCHAR2`. `BINARY` verarbeitet `BLOB` zusätzlich zu `RAW`. Das Kit setzt das Zeilenformat pro Ausführung auf Objektform und lässt das globale `oracledb.outFormat` unverändert.
+- Oracle CQN benötigt den Thick-Modus. Die [dynamische Aktualisierung der Paketmetadaten](#dynamische-aktualisierung-der-paketmetadaten) startet im Thin-Modus ohne Abonnement.
+- Der Hauptimport stellt eine explizite API bereit. Ändern Sie die Namen der PostgreSQL-Benachrichtigungstypen zu `INotifyPackageCallbackPostgres` und `IPostgresNotifyRestoreSettings`. Verwenden Sie `ServerError.ensure()`. `ServerError.ENSURE_SERVER_ERROR()` bleibt bis v5 als veralteter Alias verfügbar. Entfernte Exporte sind in der Migrationsanleitung aufgeführt.
 
-## API-Uebersicht
+Beim Upgrade von v2 hilft die [Migrationsanleitung für v3](MIGRATION_V3.md).
 
-| Aufgabe                              | API                                                                        |
-| ------------------------------------ | -------------------------------------------------------------------------- |
-| Datenbankzugriff initialisieren      | `new TypeOrmProcedureKit(settings)`, `initDatabase()`                      |
-| Stored procedure aufrufen            | `db.call<T>(name, params, options?)`                                       |
-| Raw SQL transaction ausfuehren       | `db.callSqlTransaction<T>(sql, params?, options?)`                         |
-| Notifications abonnieren             | `db.makeNotify<T>(options, oracleOptions?)`                                |
-| Notifications abbestellen            | `db.unlistenNotify(channel)`                                               |
-| Serializers registrieren             | `db.setSerializer()`, `db.deleteSerializer()`, `db.deleteAllSerializers()` |
-| DataSource oder EntityManager nutzen | `db.dataSource`, `db.getEntityManager()`                                   |
-| Graceful shutdown                    | `db.destroy()`, `db.registerShutdownHandlers()`                            |
+## API-Übersicht
+
+| Aufgabe                                     | API                                                                        |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| Datenbankzugriff initialisieren             | `new TypeOrmProcedureKit(settings)`, `initDatabase()`                      |
+| Gespeicherte Prozedur aufrufen              | `db.call<T>(name, params, options?)`                                       |
+| SQL-Transaktion ausführen                   | `db.callSqlTransaction<T>(sql, params?, options?)`                         |
+| Benachrichtigungen abonnieren               | `db.makeNotify<T>(options, oracleOptions?)`                                |
+| Benachrichtigungen abbestellen              | `db.unlistenNotify(channel)`                                               |
+| Serialisierer verwalten                     | `db.setSerializer()`, `db.deleteSerializer()`, `db.deleteAllSerializers()` |
+| Auf DataSource oder EntityManager zugreifen | `db.dataSource`, `db.getEntityManager()`                                   |
+| Geordnet herunterfahren                     | `db.destroy()`, `db.registerShutdownHandlers()`                            |
 
 ## Konfiguration
 
-Jedes Setup verwendet ein `IModuleConfig`-Objekt:
+Jede Einrichtung verwendet ein `IModuleConfig`-Objekt.
 
 ```ts
 import type { IModuleConfig, ILoggerModule } from 'typeorm-procedure-kit';
@@ -259,6 +362,7 @@ const settings: IModuleConfig = {
     },
     poolSize: 10,
     appName: 'procedure-service',
+    sessionTimeZone: 'UTC',
     maxQueryExecutionTime: 30_000,
     outKeyTransformCase: 'camelCase',
     isNeedRegisterDefaultSerializers: true,
@@ -283,135 +387,105 @@ const settings: IModuleConfig = {
 };
 ```
 
-Gemeinsame Optionen:
+**Allgemeine Optionen**
 
-- `master`: credentials fuer die primaere database connection.
-- `slaves`: optionale read replicas fuer TypeORM replication.
-- `poolSize`: Groesse des connection pool.
-- `appName`: application name, der an unterstuetzte drivers uebergeben wird.
-- `sessionTimeZone`: validierte database session time zone, z. B. `UTC`,
-  `Europe/Moscow` oder `+03:00`; default ist `UTC`. PostgreSQL setzt sie in den
-  startup options jeder pool connection. Oracle setzt sie im session callback,
-  wenn eine physical connection erstellt wird. Wiederverwendete connections
-  behalten diesen Zustand, solange application SQL ihn nicht aendert.
-- `maxQueryExecutionTime`: slow-query threshold fuer die underlying DataSource;
-  langsame queries werden geloggt, aber nicht abgebrochen.
-- `logger.typeormLogLevels`: TypeORM log levels, die ueber `logger.module`
-  ausgegeben werden. Unterstuetzt werden `query`, `error`, `schema`, `info`,
-  `warn`, `migration` oder `all`.
-- `logger.bindingLogMode`: Policy fuer binding values. Der sichere Default
-  `metadata-only` verbirgt alle Werte. `redact-by-name` ist ein weniger strikter
-  Kompatibilitaetsmodus und zeigt Werte, deren Namen die Sensitive-Heuristik
-  nicht erkennt. `unsafe-values` ist ein expliziter, potenziell unsicherer
-  Opt-in.
-- `queryTimeoutMs`: optionaler positiver integer query timeout in Millisekunden.
-  PostgreSQL gibt ihn als `statement_timeout` an den `pg` pool weiter, also als
-  statement-level timeout. Oracle setzt ihn fuer jede erworbene physical
-  connection als `oracledb` `connection.callTimeout`; dies begrenzt jeden
-  database round-trip, nicht die gesamte statement duration.
-- `resourceLimits`: optionale Grenzen mit sicheren Defaults: 100000 procedure
-  rows, 64 MiB pro procedure result, 10000 metadata rows, 16 MiB pro LOB und
-  1000 wartende notification events sowie 10000 eindeutige Oracle-CQN-ROWIDs
-  pro event. `maxProcedureBytes` verwendet eine approximative logische
-  payload-Berechnung, keine exakte Messung von heap, wire size oder
-  driver allocations.
-- `outKeyTransformCase`: `camelCase`, `lowerCase` oder `snakeCase`; default ist
-  `camelCase`.
-- `isNeedRegisterDefaultSerializers`: registriert default date/time serializers.
-- `entity`: entity discovery und optionale synchronization settings.
-- `migration`: migration discovery und optionale startup execution settings.
-- `isRegisterShutdownHandlers`: registriert signal handlers fuer standalone
-  processes. Das erste signal entfernt die Kit-handlers, wartet auf `destroy()`
-  und sendet dasselbe signal erneut, damit die standard exit semantics erhalten
-  bleiben.
+- `master` enthält die Zugangsdaten der primären Datenbank.
+- `slaves` enthält optionale Lesereplikate für die TypeORM-Replikation.
+- `poolSize` bestimmt die Größe des Verbindungspools.
+- `appName` gibt den Anwendungsnamen an Treiber weiter, die ihn unterstützen.
+- `sessionTimeZone` legt eine validierte Zeitzone für die Datenbanksitzung fest, etwa `UTC`, `Europe/Moscow` oder `+03:00`. Standard ist `UTC`. PostgreSQL übergibt die Zeitzone in den Startoptionen jeder Poolverbindung. Oracle setzt sie über den Sitzungs-Callback des Pools beim Aufbau jeder physischen Verbindung. Wiederverwendete Verbindungen behalten die Einstellung, bis SQL der Anwendung sie ändert.
+- `maxQueryExecutionTime` gibt der DataSource einen Schwellenwert für langsame Abfragen. Diese werden protokolliert und laufen weiter.
+- `logger.typeormLogLevels` legt die TypeORM-Protokollstufen fest, die über `logger.module` ausgegeben werden. Unterstützt sind `query`, `error`, `schema`, `info`, `warn`, `migration` und `all`.
+- `logger.bindingLogMode` steuert die Protokollierung von Bindungswerten. Die sichere Voreinstellung `metadata-only` verbirgt alle Werte. Der weniger strenge Kompatibilitätsmodus `redact-by-name` zeigt Werte an, deren Namen nach seiner Heuristik als unkritisch gelten. `unsafe-values` muss ausdrücklich aktiviert werden und kann Zugangsdaten und personenbezogene Daten offenlegen.
+- `queryTimeoutMs` ist ein optionaler Abfrage-Timeout als positive Ganzzahl in Millisekunden. PostgreSQL gibt ihn als `statement_timeout` pro Anweisung an den `pg`-Pool weiter. Oracle setzt ihn auf jeder entnommenen physischen Verbindung als `oracledb`-`connection.callTimeout`. Damit wird jeder Datenaustausch mit der Datenbank einzeln begrenzt. Ungültige Werte, Bruchzahlen und Werte außerhalb des zulässigen Bereichs führen bei der Konfiguration zu einem Fehler.
+- `resourceLimits` begrenzt optional die Materialisierung. Sichere Standardwerte sind `maxProcedureRows: 100000`, `maxProcedureBytes: 67108864` (64 MiB), `maxMetadataRows: 10000`, `maxLobBytes: 16777216` (16 MiB), `maxNotificationQueue: 1000` und `maxNotificationRows: 10000` verschiedene Oracle-CQN-ROWIDs pro Ereignis. `maxProcedureBytes` schätzt die logische Größe der Nutzdaten. Der Wert misst weder Heap, Übertragungsvolumen noch Treiberspeicher exakt. Fehlt ein Limit oder ist es `undefined`, gilt sein Standardwert. Andere explizite Werte müssen positive sichere Ganzzahlen sein.
+  Bei Oracle begrenzt `maxLobBytes` die skalaren `CLOB`- und `BLOB`-Ausgabebindungen, die das Kit liest. Bei einem `CLOB` zählt es UTF-8-Bytes. LOB-Spalten in SQL-Abfragen und REF-CURSOR-Zeilen liest der Treiber vollständig ein, bevor das Kit sie erhält. Diese Spalten fallen außerhalb des Limits pro LOB.
+- `outKeyTransformCase` akzeptiert `camelCase`, `lowerCase` und `snakeCase`. Standard ist `camelCase`.
+- `isNeedRegisterDefaultSerializers` aktiviert optional die Standardserialisierer für Zeitwerte. Standard ist `false`.
+- `entity` steuert das Laden der Entitäten und die optionale Synchronisierung.
+- `migration` steuert das Laden von Migrationen und deren optionale Ausführung beim Start.
+- `isRegisterShutdownHandlers` registriert Signalhandler für eigenständige Prozesse. Beim ersten Signal werden die Handler des Kits entfernt, `destroy()` wird abgewartet und dasselbe Signal wird erneut gesendet. Dadurch endet der Prozess wie für dieses Signal vorgesehen.
 
-PostgreSQL-Optionen:
+**PostgreSQL-Optionen**
 
-- `parseInt8AsNumber`: required by the PostgreSQL config type und wird an den
-  bundled driver als `parseInt8` uebergeben. Bei `true` parst `node-postgres`
-  `int8` values als JavaScript numbers statt strings; Werte oberhalb von
-  `Number.MAX_SAFE_INTEGER` koennen Praezision verlieren.
-- `packagesSettings.listenEventName`: erforderlich, wenn
-  `isNeedDynamicallyUpdatePackagesInfo` `true` ist; ueberschreibt den
-  notification channel fuer package updates.
+- `parseInt8AsNumber` ist im PostgreSQL-Konfigurationstyp vorgeschrieben und wird als `parseInt8` an den mitgelieferten Treiber weitergegeben. Mit `true` liest `node-postgres` Werte vom Typ `int8` als JavaScript-Zahlen. Werte über `Number.MAX_SAFE_INTEGER` können an Genauigkeit verlieren. Andernfalls liefert der Treiber Zeichenketten.
+- `packagesSettings.listenEventName` ersetzt optional den Kanal `db_object_event` für die Metadatenaktualisierung.
 
-Oracle-Optionen:
+**Oracle-Optionen**
 
-- `libraryPath`: optionales Oracle Client library directory fuer thick mode.
-- Oracle CQN options wie `clientInitiated` und legacy `cqnPort` werden als
-  zweites `makeNotify()`-Argument uebergeben, nicht als database config.
+- `libraryPath` gibt optional das Bibliotheksverzeichnis des Oracle Client an. Ist die Option gesetzt, verwendet node-oracledb den Thick-Modus. Sie können auch `oracledb.initOracleClient()` vor `initDatabase()` aufrufen, um einen bereits aktiven Thick-Modus zu verwenden. Konfigurieren Sie unter Linux den Suchpfad für Systembibliotheken und rufen Sie `initOracleClient()` ohne `libDir` auf. [Initialisierung von node-oracledb](https://node-oracledb.readthedocs.io/en/v6.7.2/user_guide/initialization.html)
+- Oracle-CQN-Optionen wie `clientInitiated` und das ältere `cqnPort` sind das zweite Argument von `makeNotify()`.
 
-`packagesSettings.packages` enthaelt echte database package/schema names und
-sollte lowercase values verwenden. Werte in `procedureObjectList` muessen echte
-procedure names wie `billing.find_invoices` sein; die keys sind labels im config
-object und keine aliases fuer `call()`.
+`packagesSettings.packages` enthält die tatsächlichen Paket- oder Schemanamen in Kleinbuchstaben. Die Werte in `procedureObjectList` müssen echte Prozedurnamen wie `billing.find_invoices` sein. Die Schlüssel dienen als Bezeichnungen innerhalb des Konfigurationsobjekts.
 
-`call()` kann `package.procedure` oder `schema.procedure` verwenden. Ein bare
-`procedure` name ist nur erlaubt, wenn genau ein package/schema konfiguriert ist.
+`call()` akzeptiert `package.procedure` oder `schema.procedure`. Der Name `procedure` allein genügt, wenn genau ein Paket oder Schema konfiguriert ist.
 
-## Eingebaute Case Strategy
+## Eingebaute Regeln für Groß- und Kleinschreibung
 
-Dieselbe case strategy wird fuer native result keys und bundled
-TypeORM-compatible column naming verwendet. Sie wird mit `outKeyTransformCase`
-konfiguriert.
+Für native Ergebnisschlüssel und die Spaltennamen des mitgelieferten TypeORM gelten dieselben Regeln. Stellen Sie sie mit `outKeyTransformCase` ein.
 
-| Wert        | Beispiel database key           | Output key |
-| ----------- | ------------------------------- | ---------- |
-| `camelCase` | `USER_ID`, `user_id`, `user id` | `userId`   |
-| `snakeCase` | `USER_ID`, `userId`, `User Id`  | `user_id`  |
-| `lowerCase` | `USER_ID`, `User_Id`            | `user_id`  |
+| Wert        | Beispiel für einen Datenbankschlüssel | Ausgabeschlüssel |
+| ----------- | ------------------------------------- | ---------------- |
+| `camelCase` | `USER_ID`, `user_id`, `user id`       | `userId`         |
+| `snakeCase` | `USER_ID`, `userId`, `User Id`        | `user_id`        |
+| `lowerCase` | `USER_ID`, `User_Id`                  | `user_id`        |
 
-## Unterstuetzte Datenbanken
+## Unterstützte Datenbanken
 
-| Database   | Adapter support                                      |
-| ---------- | ---------------------------------------------------- |
-| PostgreSQL | Procedure metadata, raw SQL, LISTEN/NOTIFY, ORM APIs |
-| Oracle     | Package metadata, raw SQL, CQN, ORM APIs             |
-
-Die gebuendelte TypeORM-compatible runtime ist auf Oracle- und PostgreSQL-
-workflows fokussiert. Das ist kein Versprechen, dass jede database-specific
-Funktion beider Datenbanken von diesem Paket gewrapped wird.
+| Datenbank  | Funktionen des Adapters                                     |
+| ---------- | ----------------------------------------------------------- |
+| PostgreSQL | Prozedurmetadaten, direktes SQL, LISTEN/NOTIFY und ORM-APIs |
+| Oracle     | Paketmetadaten, direktes SQL, CQN und ORM-APIs              |
 
 ## Gespeicherte Prozeduren
 
 ```ts
-const result = await db.call('billing.create_invoice', {
-  customerId: 42,
-  amount: 1000,
+const result = await db.call<InvoiceRow>('billing.find_invoices', {
+  customer_id: 42,
 });
 
 console.log(result.rows);
 console.log(result.outBinds);
 ```
 
-Procedure metadata wird waehrend `initDatabase()` aus den konfigurierten
-database packages/schemas geladen. Der database user muss diese packages/schemas
-inspecten koennen. `call()` kann ohne `config.packagesSettings` nicht verwendet
-werden.
+`initDatabase()` lädt die Prozedurmetadaten aus den konfigurierten Datenbankpaketen oder Schemas. Das Datenbankkonto braucht Leserechte für deren Metadaten. Für `call()` ist `config.packagesSettings` erforderlich.
 
-Procedure payloads koennen objects, arrays, `null` oder `undefined` sein. Scalar
-strings und numbers werden zur Laufzeit abgelehnt.
+### Prozedurargumente binden
 
-Benannte strukturierte Argumente akzeptieren plain objects fuer `IN`/`INOUT`
-und liefern plain objects in `outBinds`. Unterstuetzt werden package-spec Oracle
-PL/SQL `RECORD` sowie benannte PostgreSQL composite/table-row types. Oracle
-`RECORD` erfordert Oracle Database 12.1 oder neuer; im Thick mode ist auch
-Oracle Client 12.1 oder neuer erforderlich. Unbekannte oder widerspruechliche
-Felder werden abgelehnt, fehlende Felder als SQL `NULL` gebunden.
+Als Eingabe akzeptieren Prozeduren Objekte, Arrays, `null` und `undefined`. Einzelne Zeichenketten und Zahlen werden zur Laufzeit abgelehnt. Bei Objekten gilt der kleingeschriebene Argumentname mit oder ohne führendes `p_`. Für `p_customer_id` liest das Kit also `customer_id` oder `p_customer_id`. Die konfigurierte Groß- und Kleinschreibung gilt für die Ausgabeschlüssel. Unbekannte Eingabeschlüssel werden ignoriert. So bleibt `p_customer_id` bei Übergabe von `customerId` unbelegt und erhält SQL `NULL`.
 
-`rows` enthaelt alle REF-CURSOR rows in metadata order. `outBinds` behaelt jeden
-Cursor und jeden scalar `OUT`/`INOUT` value unter dem mit
-`outKeyTransformCase` transformierten key. Eine scalar-only procedure liefert
-`rows: []`. `callSqlTransaction()` liefert weiterhin direkt sein row array.
+Benannte Argumente stammen aus eigenen Eigenschaften des Objekts. Werden beide Aliasnamen für ein Argument übergeben, meldet das Kit einen Fehler. Ein Wert von `null` gilt als übergeben und bindet SQL `NULL`. Ein Wert von `undefined` gilt als fehlend. Passende geerbte Klassengetter, Methoden oder Prototypeigenschaften werden abgelehnt. Kopieren Sie Getter-Werte ausdrücklich, etwa mit `{ ...dto, amount: dto.amount }`. Eigenschaften von `Object.prototype` wie `toString` und die standardmäßige `constructor`-Eigenschaft einer Klasse werden ignoriert.
 
-Fehlende Namen fuer PostgreSQL `IN`/`INOUT refcursor` werden automatisch
-erzeugt. Einen reinen `OUT refcursor` muss die procedure selbst benennen.
-Ergebnisse wie `<unnamed portal ...>` einschliesslich `<unnamed portal 1>`
-werden abgelehnt. Zulaessige Namen sind auf 63 UTF-8 Bytes begrenzt. Cursor
-rows werden in Batches von hoechstens 1000 gelesen, sodass row/byte limits
-inkrementell geprueft werden.
+Arrays werden nach Position gebunden. Ein fehlendes, auf `null` oder auf `undefined` gesetztes Element bindet SQL `NULL`. Für benannte Argumente wandeln Sie eine `Map` mit `Object.fromEntries(map)` um. Für positionsgebundene Werte aus einem `Set` verwenden Sie `Array.from(set)`. Beide Sammlungstypen werden bei der direkten Übergabe als Eingabeobjekt abgelehnt.
 
-## Raw SQL Transactions
+### Strukturierte Argumente binden
+
+Für benannte strukturierte Argumente verwenden Sie einfache Objekte. PL/SQL-`RECORD`-Argumente aus einer Oracle-Paketspezifikation und benannte PostgreSQL-Verbundtypen oder Tabellenzeilentypen unterstützen `IN`, `OUT` und `INOUT`. Deklarierte Felder ohne Eingabewert werden als SQL `NULL` gebunden. Unbekannte oder widersprüchliche Feldnamen werden abgelehnt. Strukturierte Ausgaben erscheinen als einfache Objekte in `outBinds`. `outKeyTransformCase` bestimmt ihre Feldnamen.
+
+Das Binden von Oracle-PL/SQL-`RECORD`-Argumenten erfordert Oracle Database ab Version 12.1. Im Thick-Modus gilt für den Oracle Client mindestens Version 12.1 sowie die Mindestversion des installierten Treibers. node-oracledb 7 setzt Oracle Client ab 19c voraus. Oracle unterstützt skalare `NUMBER`-Werte und numerische Untertypen, `BOOLEAN`, `CHAR`, `NCHAR`, `VARCHAR2`, `NVARCHAR2`, `RAW`, `DATE`, `TIMESTAMP` und seine Varianten mit Zeitzone sowie `CLOB` und `BLOB`. Beim Laden der Oracle-PL/SQL-`RECORD`-Metadaten lehnt das Kit LOB-Felder einschließlich `CLOB` und `BLOB` ab.
+
+Verschachtelte strukturierte Werte und Arrays strukturierter Werte werden nicht unterstützt. Bei Oracle sind Sammlungen wie Index-by-Tables, VARRAYs und verschachtelte Tabellen sowie Objekttypen, anonyme oder lokale Records und `%ROWTYPE` ausgeschlossen. Skalare Bindungen etwa vom Typ `NCLOB`, `BFILE`, `LONG`, `ROWID`, `JSON`, `VECTOR`, `XMLTYPE` oder Intervalltypen werden ebenfalls abgelehnt. Bei PostgreSQL sind dynamische PL/pgSQL-`RECORD`-Argumente und anonyme `ROW(...)`-Werte ausgeschlossen. Unterstützte Arrays skalarer Werte werden als native Arrays an den Treiber weitergegeben.
+
+### Cursorzeilen und Ausgabebindungen lesen
+
+Ein erfolgreicher Aufruf von `call()` liefert ein `IProcedureResult`.
+
+```ts
+interface IProcedureResult<TRow, TOut extends Record<string, unknown>> {
+  rows: Array<TRow>;
+  outBinds: TOut;
+}
+```
+
+`rows` führt alle REF-CURSOR-Zeilen in der Reihenfolge der Prozedurmetadaten zusammen. `outBinds` enthält jeden Cursor und jeden skalaren `OUT`-/`INOUT`-Wert unter dem mit `outKeyTransformCase` gebildeten Schlüssel. Prozeduren mit ausschließlich skalaren Ausgaben liefern ein leeres `rows`-Array. `callSqlTransaction()` liefert das Zeilenarray weiterhin direkt.
+
+Bei PostgreSQL-`refcursor`-Parametern erzeugt das Kit fehlende Portalnamen für `IN` und `INOUT` automatisch. Ein reiner `OUT refcursor` wird gemäß PostgreSQL-Vorgabe als `NULL` übergeben. Die Prozedur muss dem Portal einen expliziten Namen zuweisen und es öffnen. Serverergebnisse der Form `<unnamed portal ...>`, einschließlich `<unnamed portal 1>`, werden abgelehnt. Akzeptierte Namen werden vor `FETCH` und `CLOSE` sicher in Anführungszeichen gesetzt und dürfen höchstens 63 UTF-8-Bytes lang sein. Cursorzeilen werden in Blöcken von höchstens 1.000 geladen, damit die Zeilen- und Bytegrenzen fortlaufend geprüft werden.
+
+Oracle-`NUMBER`-Werte und die numerischen SQL-Untertypen wie `INTEGER`, `DECIMAL`, `NUMERIC`, `FLOAT`, `REAL` und `DOUBLE PRECISION` erscheinen in skalaren Ausgaben, `RECORD`-Feldern und REF-CURSOR-Zeilen als JavaScript-Zahlen. Für Ziffern jenseits der JavaScript-Zahlengenauigkeit geben Sie mit `TO_CHAR` eine Zeichenkette aus. Verwenden Sie für exakte ganzzahlige Eingaben `bigint`, wenn der Treiber BigInt-Bindungen unterstützt.
+
+Das Kit behält die von Oracle zurückgegebenen Füllzeichen für skalare `CHAR`- und `NCHAR`-Ausgaben fester Länge bei. Im Thin-Modus begrenzt es bei skalarem `NCHAR` `OUT` und `IN OUT` den Bindungswert `maxSize` auf 8191.
+
+## Transaktionen mit direktem SQL
 
 ```ts
 await db.callSqlTransaction<{ total: number }>(
@@ -421,25 +495,20 @@ await db.callSqlTransaction<{ total: number }>(
 );
 ```
 
-Raw-SQL-placeholders muessen uppercase named parameters wie `:USER_ID` sein.
-PostgreSQL schreibt sie in positional `$1`, `$2` bindings um; Oracle behaelt
-named placeholders und uebergibt binding values an den driver. Raw SQL verwendet
-denselben execution, transaction, serializer und error-handling flow wie
-procedure calls.
+Platzhalter wie `:userId` oder `:USER_ID` passen unabhängig von der Groß- und Kleinschreibung zu eigenen Schlüsseln in `params`. Fehlt ein Schlüssel oder ist er nur geerbt, wird der Aufruf vor der SQL-Ausführung abgelehnt. Explizites `null` und `undefined` binden SQL `NULL`. Passen mehrere nur in der Schreibweise verschiedene Schlüssel zu einem Platzhalter, liegt ein Konflikt vor, sobald mehr als einer einen anderen Wert als `undefined` hat. Schlüssel ohne Platzhalter werden ignoriert.
 
-Execution options:
+PostgreSQL wandelt benannte Platzhalter in Positionsparameter um und bindet bei jeder Wiederholung denselben Wert an einer eigenen Position. Oracle gibt benannte Bindungen an den Treiber weiter. Platzhalter in Zeichenketten, Bezeichnern in Anführungszeichen und Kommentaren werden übersprungen. Setzen Sie nach dem Doppelpunkt eines Array-Ausschnitts mit einer Spalte als Grenze ein Leerzeichen, wie in `tags[1: n]`. Für Oracle-JSON-Trennzeichen gilt dies ebenfalls, etwa in `JSON_OBJECT('id' : id)`. Die Spread-Schreibweise `:...ids` wird abgelehnt. Bei PostgreSQL können Sie das Array mit `WHERE id = ANY(:ids)` als einen Wert binden.
 
-- `mode`: `master` oder `slave`, default `master`.
-- `optionsCommands`: eingeschraenkte setup commands, die in derselben
-  transaction vor dem main query ausgefuehrt werden. Jeder Eintrag muss genau
-  einen sicheren command ohne comments oder separators enthalten. PostgreSQL
-  akzeptiert nur die dokumentierten transaction-local `SET LOCAL` und
-  `SET TRANSACTION` forms. Oracle akzeptiert nur die unterstuetzten `NLS_*`
-  formats; die vorherigen Werte werden vor der Rueckgabe an den pool
-  wiederhergestellt. Verwenden Sie fuer Oracle time zones `sessionTimeZone`.
-- `queryId`: custom id fuer logs und wrapped database errors.
+**Ausführungsoptionen**
+
+- `mode` ist `master` oder `slave`. Standard ist `master`.
+- `optionsCommands` enthält eingeschränkte vorbereitende Anweisungen. Sie laufen vor der Hauptabfrage in derselben Transaktion. Jeder Eintrag darf nur eine sichere Anweisung ohne Kommentare oder Trennzeichen enthalten. PostgreSQL akzeptiert `SET LOCAL ROLE`, `SET LOCAL search_path`, `SET LOCAL TIME ZONE`, `SET LOCAL app.*` mit Namensraum und unterstützte `SET TRANSACTION`-Varianten. Oracle akzeptiert die unterstützten `NLS_*`-Formateinstellungen. Ihre ursprünglichen Werte werden erfasst und wiederhergestellt, bevor die Verbindung in den Pool zurückkehrt. Schlägt die Wiederherstellung fehl, verwirft der Pool die physische Verbindung. Stellen Sie Oracle-Zeitzonen über `sessionTimeZone` ein.
+- `queryId` gibt eine eigene ID für Protokolle und gekapselte Datenbankfehler an.
+- `errorEnvelopeKeys` konfiguriert Schlüssel für Fehlermeldungen aus Ergebnisdaten oder deaktiviert diese Prüfung für einen Aufruf. Siehe [Fehlermeldungen in Datenbankergebnissen](#fehlermeldungen-in-datenbankergebnissen).
 
 ## Benachrichtigungen
+
+Wartezeiten für die Wiederherstellung werden als ganze Millisekunden angegeben. `retryDelayMs` akzeptiert `0..2_147_483_647` und `retryAfterMaxDelayMs` akzeptiert `100..2_147_483_647`. Ungültige Werte führen beim Registrieren des Abonnements zu einem `RangeError`. Die Untergrenze von `retryAfterMaxDelayMs` sorgt für eine Pause, bevor der Versuchszähler neu beginnt.
 
 ### PostgreSQL LISTEN/NOTIFY
 
@@ -454,12 +523,11 @@ const channel = await db.makeNotify<{ invoiceId: number }>({
 await db.unlistenNotify(channel);
 ```
 
-Der PostgreSQL adapter parst JSON payloads, wenn moeglich. Wenn parsing
-fehlschlaegt, erhaelt der callback den raw string; ein empty payload wird als
-`{}` uebergeben. Listeners verwenden dedicated connections, periodic health
-checks und guarded restore attempts nach connection loss.
+Der PostgreSQL-Adapter interpretiert die Nutzdaten nach Möglichkeit als JSON. Schlägt das Parsen fehl, erhält der Callback die unveränderte Zeichenkette. Leere Nutzdaten werden als `{}` übergeben. Abonnements verwenden dedizierte Verbindungen mit regelmäßigen Zustandsprüfungen und kontrollierten Wiederherstellungsversuchen nach einem Verbindungsverlust. Gültige Kanalnamen ohne Anführungszeichen werden kleingeschrieben. Namen in Anführungszeichen behalten ihre Schreibweise. Nutzdaten mit Feldern einer Fehlermeldung werden als Daten an den Callback weitergereicht.
 
 ### Oracle Continuous Query Notification
+
+Bei node-oracledb 6 und 7 erfordert CQN den Thick-Modus und das Recht `CHANGE NOTIFICATION`. Aktivieren Sie den Thick-Modus über `libraryPath` oder rufen Sie `oracledb.initOracleClient()` vor `initDatabase()` auf. Im Thin-Modus wird `makeNotify()` abgelehnt, bevor eine Abonnementverbindung geöffnet wird.
 
 ```ts
 import oracledb from 'oracledb';
@@ -482,57 +550,39 @@ const channel = await db.makeNotify<Array<{ ID: number }>>(
 await db.unlistenNotify(channel);
 ```
 
-Oracle erzeugt subscription names intern. Wenn CQN changed ROWIDs meldet, holt
-der adapter changed rows und uebergibt diese rows an den callback. Oracle
-refetch behaelt projection und predicate bei. Fuer einen deterministischen,
-begrenzten ROWID refetch muss Oracle CQN SQL ein single-table `SELECT` mit
-optionalem alias und `WHERE` sein; joins, set operations, grouping, ordering und
-nested queries werden vor dem Erstellen einer connection abgelehnt.
-subscriptions werden ueberwacht und nach CQN deregistration, shutdown events,
-connection errors oder silent connection loss wiederhergestellt.
-Verwenden Sie `clientInitiated: false` mit legacy `cqnPort` nur fuer
-server-initiated CQN setups, die einen database callback port benoetigen.
+Der Oracle-Adapter erzeugt die Abonnementnamen intern. Meldet CQN geänderte ROWIDs, ruft der Adapter die betreffenden Zeilen ab und übergibt sie dem Callback. Beim erneuten Abruf bleiben ausgewählte Spalten und Filterbedingungen erhalten. Für einen eindeutigen und begrenzten Abruf nach ROWID muss Oracle-CQN-SQL aus einem `SELECT` für genau eine Tabelle bestehen. Alias und `WHERE` sind optional. Joins, Mengenoperationen, Gruppierungen, Sortierungen und Unterabfragen werden vor dem Verbindungsaufbau abgelehnt.
 
-### Dynamic Package Metadata Refresh
+Das Kit überwacht Oracle-Abonnements und stellt sie nach CQN-Deregistrierung, Herunterfahren der Datenbank, Verbindungsfehlern oder unbemerktem Verbindungsverlust wieder her. Auch Zeilen mit Feldern einer Fehlermeldung werden beim erneuten Abruf als Daten an den Callback übergeben. Die Voreinstellung `clientInitiated: true` erfordert Oracle Database und Oracle Client ab Version 19.4. Setzen Sie `clientInitiated: false` für serverinitiierte Abonnements und geben Sie `cqnPort` an, falls die Installation einen Port für den Rückruf der Datenbank benötigt.
 
-Dynamic refresh ist nur aktiv, wenn alle Bedingungen erfuellt sind:
+Ein Test direkt mit dem Treiber hat auf Oracle Database Free 23.26.0 mit node-oracledb 7.0.0 und Instant Client 23.26.2 im Thick-Modus zwei clientinitiierte Registrierungen für dieselbe Tabelle angelegt. Das Abbestellen eines Abonnements entfernte beide Registrierungen in der Datenbank. Das zweite Abonnement erhielt daraufhin keine weiteren Benachrichtigungen.
 
-- `packagesSettings` ist konfiguriert;
-- `packagesSettings.packages` ist nicht leer;
+### Dynamische Aktualisierung der Paketmetadaten
+
+Die dynamische Aktualisierung ist aktiv, wenn alle folgenden Voraussetzungen erfüllt sind.
+
+- `packagesSettings` ist konfiguriert.
+- `packagesSettings.packages` ist nicht leer.
 - `packagesSettings.isNeedDynamicallyUpdatePackagesInfo` ist `true`.
 
-PostgreSQL hoert standardmaessig auf `db_object_event`, ausser `listenEventName`
-ist konfiguriert. Oracle fragt `SOLUTION_ROOT.DB_OBJECT_LOG` nach package
-changes ab.
+Ein Ereignis, das ein konfiguriertes Paket oder Schema benennt, löst das erneute Laden seiner Prozedurmetadaten aus. Das Kit gleicht Feldnamen in Benachrichtigungen unabhängig von der Groß- und Kleinschreibung ab, warnt bei fehlerhaftem Format und überspringt Namen außerhalb der konfigurierten Liste. Die Abfrage oder der Trigger in der Datenbank legt fest, welche DDL-Anweisungen ein Ereignis auslösen.
 
-`packagesSettings.procedureMetadataSql` und
-`packagesSettings.metadataNotificationSql` sind trusted developer SQL config,
-keine runtime SQL builders. Halten Sie sie statisch oder setzen Sie sie nur aus
-geprueften Konstanten zusammen; bauen Sie sie nicht aus user input.
+PostgreSQL hört auf `db_object_event`, sofern `listenEventName` keinen anderen Kanal vorgibt. Senden Sie ein JSON-Objekt mit dem Schemanamen als Zeichenkette im Feld `object`. Weitere Felder wie `event` werden ignoriert. Führen Sie zum Beispiel nach einer Schemaänderung, die Prozedursignaturen betrifft, folgende Anweisung aus.
 
-`packagesSettings.procedureMetadataSql` kann die default procedure metadata
-query fuer beide databases ersetzen. Die SQL muss `:PACKAGE_NAME` enthalten und
-muss Spalten liefern, die nach snake_case to camelCase conversion zu
-`IProcedureArgumentBase` passen: `procedure_name`, `argument_name`,
-`argument_type`, `order`, `mode` und optional `size`. Overloads brauchen in
-PostgreSQL zusaetzlich `specific_name`, in Oracle `owner`, `subprogram_id` und
-`overload`; mehrdeutige signatures werden abgelehnt. Modes werden als `IN`,
-`OUT` oder `INOUT`/`IN/OUT` validiert; `order` und `size` muessen gueltige
-integer values sein. Built-in metadata SQL liest fuer overflow detection
-hoechstens `maxMetadataRows + 1` rows. Ein custom query wird nach dem Limit
-ebenfalls abgelehnt, sollte fuer unbounded sources aber einen eigenen
-database-side limit enthalten, um oversized materialization zu vermeiden.
+```sql
+SELECT pg_notify('db_object_event', json_build_object('object', 'billing')::text);
+```
 
-`packagesSettings.metadataNotificationSql` kann die default SQL fuer metadata
-refresh subscriptions ersetzen. PostgreSQL erwartet einen vollstaendigen
-`LISTEN ...` command. Oracle erwartet eine CQN `SELECT ...` query mit den oben
-genannten single-table Einschraenkungen. Ein fehlender, leerer oder nur aus
-Leerzeichen bestehender Wert verwendet die adapter default SQL; ein nicht leerer
-Wert wird vor der Verwendung getrimmt.
+Die Standardabfrage für Oracle überwacht Zeilen mit `ACTION='REPLACE'` und `TYPE='PACKAGE'` in `SOLUTION_ROOT.DB_OBJECT_LOG`. Diese Tabelle ist installationsspezifisch. Geben Sie mit `metadataNotificationSql` die Ereignisquelle Ihrer Installation an oder überwachen Sie damit weitere Aktionen. Oracle liest aus jeder geänderten Zeile die Zeichenspalte `NAME`. Im Thin-Modus lädt `initDatabase()` die Metadaten einmal, protokolliert die deaktivierte dynamische Aktualisierung und setzt den Start ohne Abonnement fort.
 
-## Serializers
+`packagesSettings.procedureMetadataSql` und `packagesSettings.metadataNotificationSql` sind vertrauenswürdige SQL-Konfiguration der Anwendung. Halten Sie die Abfragen statisch oder setzen Sie sie ausschließlich aus geprüften Konstanten zusammen. Verwenden Sie dabei keine Benutzereingaben.
 
-Built-in serializers aktivieren:
+Mit `packagesSettings.procedureMetadataSql` können Sie die Standardabfrage der Prozedurmetadaten für beide Datenbanken ersetzen. Das SQL muss `:PACKAGE_NAME` enthalten und mit `IProcedureArgumentBase` kompatible Spalten liefern. `procedure_name`, `argument_name`, `argument_type`, `order`, `mode` und optional `size` werden von snake_case nach camelCase umgewandelt. Überladene PostgreSQL-Routinen müssen zusätzlich `specific_name` liefern. Bei Oracle sollten sie `owner`, `subprogram_id` und `overload` liefern. Mehrdeutige Metadaten für Überladungen werden abgelehnt. Zulässige Modi sind `IN`, `OUT` sowie `INOUT` oder `IN/OUT`. `order` und `size` müssen gültige Ganzzahlen sein. Die eingebaute Metadatenabfrage lädt höchstens `maxMetadataRows + 1` Zeilen, um eine Überschreitung zu erkennen. Für eigene Abfragen gilt dieselbe Obergrenze bei der Prüfung. Setzen Sie bei unbegrenzten Quellen zusätzlich ein Limit in der Datenbank, damit das Ergebnis begrenzt materialisiert wird.
+
+Mit `packagesSettings.metadataNotificationSql` können Sie das Standard-SQL für das Aktualisierungsabonnement ersetzen. PostgreSQL erwartet eine vollständige `LISTEN ...`-Anweisung. Oracle erwartet ein CQN-`SELECT ...` mit den oben beschriebenen Einschränkungen auf eine Tabelle. Fehlt der Wert, ist er leer oder besteht er nur aus Leerraum, verwendet das Kit den Standard des Adapters. Andere Werte werden am Anfang und Ende von Leerraum bereinigt.
+
+## Serialisierer
+
+Aktivieren Sie die eingebauten Serialisierer wie folgt.
 
 ```ts
 const settings = {
@@ -543,18 +593,16 @@ const settings = {
 };
 ```
 
-Default serializers werden nur bei `isNeedRegisterDefaultSerializers: true`
-registriert. Ihre v3-Formate sind:
+Mit `isNeedRegisterDefaultSerializers` werden diese Formate angewendet.
 
-- `DATE` als `yyyy-MM-dd HH:mm:ss` mit seconds precision;
-- `TIMESTAMP` als `yyyy-MM-dd HH:mm:ss.SSS` mit milliseconds precision;
-- `TIMESTAMP_TZ` als UTC `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'`;
-- `TIMESTAMP_LTZ` als UTC `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'`.
+- `DATE` als `yyyy-MM-dd HH:mm:ss` mit Sekundengenauigkeit
+- `TIMESTAMP` als `yyyy-MM-dd HH:mm:ss.SSS` mit Millisekundengenauigkeit
+- `TIMESTAMP_TZ` in UTC als `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'`
+- `TIMESTAMP_LTZ` in UTC als `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'`
 
-Temporal strategies akzeptieren native `Date` values oder strikte SQL/ISO
-strings. Zoned strings muessen `Z` oder einen numeric offset enthalten.
+Strategien für Zeitwerte akzeptieren ein natives `Date`-Objekt des Treibers oder eine streng formatierte SQL- oder ISO-Zeichenkette. Zeichenketten mit Zeitzone müssen `Z` oder einen numerischen Offset enthalten. Nachkommastellen werden bis zur Nanosekundengenauigkeit validiert. JavaScript-Ausgaben werden auf Millisekunden vereinheitlicht. Bei Sommerzeit und Offset-Umrechnung gelten der explizite Offset der Eingabe oder die Sitzungszeitzone. Mehrdeutige Werte ohne Zeitzone werden nicht als Zeitstempel mit Zeitzone ausgelegt.
 
-Custom serializers registrieren und entfernen:
+Registrieren und entfernen Sie eigene Serialisierer wie folgt.
 
 ```ts
 db.setSerializer({
@@ -571,23 +619,27 @@ db.deleteSerializer({ serializerType: 'JSON' });
 db.deleteAllSerializers();
 ```
 
-Jede strategy erhaelt `{ serializerType, value, context? }`. Nullish database
-values umgehen custom code und werden als `null` normalisiert. Supported keys
-sind `DATE`, `TIMESTAMP`, `TIMESTAMP_TZ`, `TIMESTAMP_LTZ`, `BOOLEAN`, `CHAR`,
-`VARCHAR`, `JSON`, `BINARY` und `XML`.
+Jede Strategie erhält `{ serializerType, value, context? }`. Der Kontext kann `source` (`fetch`, `scalar-out` oder `manual`), Datenbank, Spalten- oder Ausgabenamen und den nativen Datenbanktyp angeben. `null` und `undefined` werden ohne Strategiefunktion in `null` überführt.
 
-Runtime scope:
+Unterstützte Schlüssel für Serialisierer sind `DATE`, `TIMESTAMP`, `TIMESTAMP_TZ`, `TIMESTAMP_LTZ`, `BOOLEAN`, `CHAR`, `VARCHAR`, `JSON`, `BINARY` und `XML`. `setSerializer()` und `deleteSerializer()` akzeptieren nur Optionen in Objektform und lehnen unbekannte sowie geerbte Schlüssel wie `toString` ab. Beim Registrieren muss die Strategie eine Funktion sein. Das Löschen eines unterstützten Schlüssels ohne registrierte Strategie hat keine Wirkung. Bei Oracle setzt die Registrierung von `XML` node-oracledb 6.3.0 oder neuer voraus.
 
-- PostgreSQL type parsers werden an jeden package-created pool gebunden;
-- Oracle fetch handlers werden an den DataSource execution path der Instanz
-  gebunden; REF-CURSOR rows werden anhand ihrer ResultSet metadata transformiert;
-- der Oracle adapter setzt `oracledb.outFormat = oracledb.OUT_FORMAT_OBJECT`.
+`serializerReadOnlyMapping` ist eine unveränderliche Momentaufnahme. `set`, `delete` und `clear` lösen einen Fehler aus. Wiederholte Lesezugriffe liefern bis zur nächsten Änderung der Registrierung dieselbe Momentaufnahme. Spätere Registrierungen lassen frühere Momentaufnahmen unverändert.
 
-Serializer-Registrierung und -Loeschung sind pro Kit-Instanz isoliert. PostgreSQL JSON-Strategien gelten fuer JSON und JSONB; beim Loeschen werden beide Standardparser wiederhergestellt. Kollidierende Spaltennamen nach der Case-Konvertierung erzeugen einen Fehler.
+**Geltungsbereich zur Laufzeit**
 
-`DateFormatter.convertTimeZone()` verwendet standardmaessig den tatsaechlichen numerischen Offset, etwa `2024-01-02T03:00:00.000+03:00`; UTC-Serializer behalten `Z`. Map-Queues entfernen bei `dequeue()` ohne Schluessel den ersten Eintrag und melden dessen Schluessel. Retry delays erlauben ganze Millisekunden in `0..2_147_483_647`. Unquoted LISTEN-Namen werden kleingeschrieben; quoted Namen behalten ihre Schreibweise.
+- Jede Kit-Instanz verwaltet ihre eigene Registrierung. PostgreSQL hängt die Typ-Parser an seine Pools. `JSON` deckt JSON und JSONB ab. Beim Löschen der Strategie werden beide Parser wiederhergestellt.
+- Die Oracle-DataSource stellt das Zeilenformat pro Ausführung auf Objektform und verwendet ihren Fetch-Handler für Anwendungsabfragen. Anwendungen mit einer separaten node-oracledb-Verbindung behalten ihr globales `oracledb.outFormat`.
+- Beide Treiber verwenden native Katalogergebnisse für Schemaerkennung, Synchronisierung und Prüfung von Migrationen. Gewöhnliche DataSource- und ORM-Abfragen verwenden weiterhin die Regeln zur Groß- und Kleinschreibung und die Serialisierer der Instanz.
 
-## NestJS Integration
+Bei Oracle verarbeitet `CHAR` die Typen `CHAR` und `NCHAR`, während `VARCHAR` `VARCHAR2` und `NVARCHAR2` abdeckt. Das gilt für Abfragespalten, REF-CURSOR-Zeilen, skalare Ausgabebindungen und unterstützte `RECORD`-Felder. Skalare `BOOLEAN`-Ausgaben und Metadaten mit der Bezeichnung `PL/SQL BOOLEAN` verwenden die Strategie `BOOLEAN`. `BINARY` deckt ausgewählte `RAW`- und `BLOB`-Spalten und skalare Ausgaben dieser Typen ab. Die Strategie erhält einen `BLOB` als `Buffer`.
+
+Der Oracle-Fetch-Handler wendet die Regeln für Spaltennamen und die Serialisierung einmal auf REF-CURSOR-Zeilen an, genau wie auf Abfragezeilen. Cursorzeilen ohne verwertbare Spaltenmetadaten werden in der Form des Treibers zurückgegeben. Das Kit protokolliert dazu eine Warnung. Schlägt das Lesen eines Cursors fehl, werden verbleibende LOB-Handles aus seinen Zeilen freigegeben.
+
+Beide Adapter lehnen in `call()` und `callSqlTransaction()` doppelte Spaltennamen vor oder nach der Umwandlung ab. Das gilt auch bei Abfragen ohne Ergebniszeilen. Verwenden Sie eindeutige Spaltenaliasnamen. Außerhalb dieser Methoden liefern DataSource, EntityManager, Repositorys, QueryBuilder und Streams die Ergebnisse und protokollieren bei einer erkannten Kollision eine Warnung. Bei Oracle setzt diese Prüfung node-oracledb 6.9.0 oder neuer voraus. Ältere Treiber verwenden ihre üblichen Spaltennamen ohne diese Prüfung des Kits. Wenn Metadaten für alle Spalten vorliegen, behält Oracle im Thin-Modus bei wiederholt ausgeführten Anweisungen dieselben Ausgabeschlüssel bei.
+
+`DateFormatter.convertTimeZone()` gibt standardmäßig den numerischen Offset aus, etwa `2024-01-02T03:00:00.000+03:00`. UTC-Serialisierer behalten das Format mit `Z` bei.
+
+## NestJS-Integration
 
 ```ts
 import { Logger, Module } from '@nestjs/common';
@@ -618,7 +670,7 @@ const config: IModuleConfig['config'] = {
 export class AppModule {}
 ```
 
-Async setup:
+**Asynchrone Einrichtung**
 
 ```ts
 TypeOrmProcedureKitNestModule.forRootAsync({
@@ -630,17 +682,11 @@ TypeOrmProcedureKitNestModule.forRootAsync({
 });
 ```
 
-Fuer synchronous setup uebergeben Sie `true` als zweiten `forRoot()`-Parameter,
-damit das module global wird. Der Nest service initialisiert die database in
-`onModuleInit()` und ruft `destroy()` beim application shutdown auf.
-In Nest applications sollte `app.enableShutdownHooks()` verwendet und
-`isRegisterShutdownHandlers` deaktiviert bleiben, damit nicht zwei lifecycle
-owners gleichzeitig den process beenden.
+Bei synchroner Einrichtung macht `true` als zweites Argument von `forRoot()` das Modul global verfügbar. Der Nest-Dienst initialisiert die Datenbank in `onModuleInit()` und ruft beim Herunterfahren der Anwendung `destroy()` auf. Verwenden Sie in Nest-Anwendungen `app.enableShutdownHooks()` und lassen Sie `isRegisterShutdownHandlers` deaktiviert. Sind beide Mechanismen aktiv, kann der Prozess enden, bevor andere Nest-Provider ihre Ressourcen freigegeben haben.
 
-Der NestJS entry point exportiert auch decorators fuer injection einzelner
-methods und lazy DataSource-Zugriff:
+Der NestJS-Importpfad exportiert außerdem Dekoratoren zur Injektion einzelner Methoden und für den verzögerten Zugriff auf die DataSource.
 
-| Decorator                       | Delegiert an                                 |
+| Dekorator                       | Delegiert an                                 |
 | ------------------------------- | -------------------------------------------- |
 | `@InjectCallProcedure()`        | `TypeOrmProcedureKit.call()`                 |
 | `@InjectCallSql()`              | `TypeOrmProcedureKit.callSqlTransaction()`   |
@@ -651,44 +697,25 @@ methods und lazy DataSource-Zugriff:
 | `@InjectDeleteSerializer()`     | `TypeOrmProcedureKit.deleteSerializer()`     |
 | `@InjectDeleteAllSerializers()` | `TypeOrmProcedureKit.deleteAllSerializers()` |
 
-## Gebuendelte TypeORM-kompatible API
+## Mitgelieferte TypeORM-kompatible API
 
-Der entry point `typeorm-procedure-kit/typeorm` exportiert decorators,
-DataSource, EntityManager, repositories, query builders und related types. Die
-runtime basiert auf einem maintained TypeORM-compatible fork, optimiert fuer
-Oracle- und PostgreSQL-workflows.
+Der Importpfad `typeorm-procedure-kit/typeorm` exportiert Dekoratoren, DataSource, EntityManager, Repositorys, QueryBuilder und zugehörige Typen. Die Laufzeit basiert auf einem gepflegten TypeORM-kompatiblen Fork für Oracle und PostgreSQL. Die Basisversion 0.3.28 stammt aus dem übergeordneten Manifest zum Zeitpunkt des Imports. [Herkunft des Forks und Regeln für den Upstream-Abgleich](TYPEORM_FORK.md)
 
-Baseline, lokale patch families und den verpflichtenden upstream sync process
-beschreibt die
-[fork provenance and synchronization policy](https://github.com/PaulBudanov/typeorm-procedure-kit/blob/master/docs/TYPEORM_FORK.md).
+Verwenden Sie die dokumentierten Importpfade. In getaggten SQL-Templates werden skalare Werte automatisch parametrisiert. `SqlTagUtils` lehnt TypeORM-kompatible Funktionsausdrücke ab, die SQL-Text zurückgeben. Verwenden Sie `unsafeRawSql()` nur für geprüfte, vertrauenswürdige SQL-Fragmente, `sqlIdentifier()` für dynamische Bezeichner und `sqlParameterList()` für Parameterlisten. Ein Callback, der ein nicht leeres Array zurückgibt, wird weiterhin zu einer Parameterliste erweitert.
 
-Verwenden Sie die dokumentierten entry points statt deep imports in interne
-bundled-TypeORM-Dateien. In SQL tagged templates werden scalar values automatisch
-parametrisiert. `SqlTagUtils` behandelt TypeORM-compatible raw function
-expressions nicht mehr als raw SQL path; callbacks, die SQL text zurueckgeben,
-werden daher abgelehnt. Migration path: Verwenden Sie `unsafeRawSql()` nur fuer
-gepruefte trusted SQL fragments, `sqlIdentifier()` fuer dynamic identifiers und
-`sqlParameterList()` fuer Parameterlisten. Ein callback mit einem nicht leeren
-Array bleibt parameter-list expansion, nicht raw SQL.
+Erweiterungen der mitgelieferten API
 
-Enhancements include:
+- Strengere Typisierung für Repositorys, QueryBuilder und EntityManager
+- Berücksichtigung generischer Entitätstypen an weiteren Stellen in den Metadaten
+- Typen `FindOptionsWhere`, `DeepPartial` und `QueryPartialEntity`, die der vom Paket exportierten Entitätsstruktur entsprechen
+- `EntityMetadata.propertiesMap` für TypeORM-Eigenschaftspfade einschließlich Relationen und `EntityMetadata.databasePropertiesMap` für Datenbankspaltennamen nach Anwendung expliziter `@Column({ name })`-Optionen und der Namensstrategie
+- `identifierQuoting: 'disabled'` als Standard für physische Datenbank-, Schema-, Tabellen- und Spaltennamen. Erzeugte Aliasse bleiben in Anführungszeichen. Setzen Sie `identifierQuoting: 'enabled'` in der Kit-Konfiguration oder direkt in der DataSource. Für einen einzelnen QueryBuilder verwenden Sie `setIdentifierQuoting('enabled')`. `escape(name)` setzt unabhängig von dieser Einstellung immer explizit Anführungszeichen.
 
-- strengere Typisierung fuer repositories, query builders und entity manager;
-- generic-aware entity metadata an mehr Stellen;
-- `FindOptionsWhere`, `DeepPartial` und `QueryPartialEntity` types aligned with
-  the entity shape exported by this package;
-- `EntityMetadata.propertiesMap` fuer TypeORM property paths inklusive
-  relations, und `EntityMetadata.databasePropertiesMap` fuer database column
-  names nach explicit `@Column({ name })` options und naming strategy rules;
-- `identifierQuoting: 'disabled'` als Standard fuer physische Datenbank-,
-  Schema-, Tabellen- und Spaltennamen; generierte Aliase bleiben immer quoted.
-  Mit `identifierQuoting: 'enabled'` in der kit-Konfiguration oder direkten
-  `DataSource` beziehungsweise `setIdentifierQuoting('enabled')` fuer einen
-  query builder wird Quoting aktiviert. `escape(name)` quotet immer explizit.
+Die Oracle-Synchronisierung legt physische Namen in Anführungszeichen an. Stellen Sie `identifierQuoting: 'enabled'` für den QueryBuilder ein, wenn Sie so angelegte Tabellen oder Spalten mit Kleinbuchstaben verwenden. Oracle löst Bezeichner ohne Anführungszeichen in Großbuchstaben auf.
 
-## TypeORM Extension Decorators
+## TypeORM-Erweiterungsdekoratoren
 
-`typeorm-procedure-kit/typeorm-extend` exportiert:
+`typeorm-procedure-kit/typeorm-extend` exportiert folgende Symbole.
 
 - `ExtendEntity`
 - `ExtendColumn`
@@ -696,7 +723,7 @@ Enhancements include:
 - `ExtendPrimaryGeneratedColumn`
 - `AbstractTypeormRepository`
 
-Shared base entity:
+**Gemeinsame Basisentität**
 
 ```ts
 import { Entity, PrimaryColumn } from 'typeorm-procedure-kit/typeorm';
@@ -708,7 +735,7 @@ export abstract class UserBase {
 }
 ```
 
-Database-specific variants:
+**Datenbankspezifische Varianten**
 
 ```ts
 import {
@@ -729,9 +756,9 @@ export class UserPostgres extends UserBase {
 }
 ```
 
-`ExtendColumn` aendert UNIQUE-Metadaten nur bei explizitem `unique`. Zusammengesetzte und funktionsbasierte Constraints bleiben erhalten; geerbte einzelne Constraints werden nicht dupliziert. Das Entfernen eines geerbten UNIQUE nur fuer ein Child wird vor jeder Metadatenmutation abgelehnt. Gemeinsame Felder stattdessen in einer neutralen Basisklasse definieren und UNIQUE an der jeweiligen konkreten Entity setzen. Eigene einzelne Constraints lassen sich mit `unique: false` entfernen.
+`ExtendColumn` ändert die Eindeutigkeit nur, wenn `unique` ausdrücklich gesetzt ist. Zusammengesetzte und funktionsbasierte Entitäts-Constraints bleiben erhalten. Ein bereits geerbter UNIQUE-Constraint für eine einzelne Spalte wird nur einmal geführt. Der Versuch, einen geerbten UNIQUE-Constraint ausschließlich für eine abgeleitete Entität zu entfernen, führt vor jeder Metadatenänderung zu einem Fehler. Verwenden Sie eine neutrale Basisentität mit gemeinsamen Feldern und definieren Sie UNIQUE an der konkreten Entität, die es benötigt. Einen eigenen UNIQUE-Constraint für eine einzelne Spalte können Sie mit `unique: false` entfernen.
 
-Repository helper:
+**Repository-Hilfsfunktion**
 
 ```ts
 import type { DataSource, EntityTarget } from 'typeorm-procedure-kit/typeorm';
@@ -759,25 +786,13 @@ class UserRepository extends AbstractTypeormRepository<
 }
 ```
 
-Das `propertyPaths` object ist eine relation-aware TypeORM property path map aus
-entity metadata. Verwenden Sie es fuer QueryBuilder property expressions wie
-`where`, `leftJoin`, `orderBy`, `take` und `skip`; relation fields sind per dot
-access verfuegbar, zum Beispiel liefert
-`propertyPaths.additionalMessage.isDeleted` den Wert
-`additionalMessage.isDeleted`.
+`propertyPaths` enthält aus den Entitätsmetadaten abgeleitete TypeORM-Eigenschaftspfade einschließlich Relationen. Verwenden Sie diese Pfade für Eigenschaftsausdrücke im QueryBuilder, etwa in `where`, `leftJoin`, `orderBy`, `take` und `skip`. Auf Relationsfelder greifen Sie mit der Punktschreibweise zu. So ergibt `propertyPaths.additionalMessage.isDeleted` den Pfad `additionalMessage.isDeleted`.
 
-Das `property` object ist eine database column path map, compatible with
-`EntityMetadata.databasePropertiesMap`. Verwenden Sie es nur fuer raw SQL
-fragments, die echte database column names brauchen; relation fields sind per dot
-access fuer joined aliases verfuegbar, zum Beispiel liefert
-`property.additionalMessage.isDeleted` den Wert `IS_DELETED`.
+`property` enthält Datenbankspaltenpfade und ist mit `EntityMetadata.databasePropertiesMap` kompatibel. Verwenden Sie es für direkte SQL-Fragmente, die tatsächliche Datenbankspaltennamen benötigen. Relationsfelder für verknüpfte Aliasse sind über die Punktschreibweise erreichbar. So ergibt `property.additionalMessage.isDeleted` den Spaltennamen `IS_DELETED`.
 
-Repository maps erlauben direkten typisierten Zugriff auf Spalten und Relationen. Die Laufzeitstruktur folgt den ORM-Metadaten: JSON-/Array-Spalten bleiben Spaltennamen, und zyklische Relationen enden mit einem Pfad oder einem ausgelassenen Eintrag.
+Die Repository-Zuordnungen erlauben direkten typisierten Zugriff auf zugeordnete Spalten und Relationen. Ihre Laufzeitstruktur folgt den ORM-Metadaten. JSON- und Array-Spalten bleiben als Zeichenketten mit Spaltennamen erhalten. Bei zyklischen Relationen endet die Zuordnung mit einem abschließenden Pfad oder lässt den Eintrag aus.
 
-Migration note: Dies ist ein breaking repository API behavior change fuer Code,
-der QueryBuilder property paths in `property` oder database column names in
-`databaseProperty` erwartet hat. Verschieben Sie QueryBuilder usages auf
-`propertyPaths` und raw SQL column usages auf `property`.
+Die Repository-API hat sich inkompatibel geändert, wenn Ihre Anwendung QueryBuilder-Eigenschaftspfade in `property` oder Datenbankspaltennamen in `databaseProperty` erwartet. Verwenden Sie im QueryBuilder jetzt `propertyPaths` und für Datenbankspalten in direktem SQL `property`.
 
 ## Zugriff auf EntityManager und DataSource
 
@@ -795,64 +810,82 @@ const dataSource = db.dataSource;
 const adapter = db.databaseAdapter;
 ```
 
-`getEntityManager()` akzeptiert `master` oder `slave`. Wenn `slave` angefordert
-wird, aber kein slave konfiguriert ist, wird eine warning geloggt und die master
-connection verwendet.
+`getEntityManager()` akzeptiert `master` und `slave`. Wird `slave` ohne konfigurierte Replik angefordert, protokolliert das Kit eine Warnung und verwendet die primäre Verbindung.
 
-## Shutdown
+## Herunterfahren
 
-Rufen Sie `destroy()` auf, wenn die application stoppt:
+Rufen Sie `destroy()` beim Beenden der Anwendung auf.
 
 ```ts
 await db.destroy();
 ```
 
-`destroy()` meldet notifications ab, zerstoert den DataSource pool, leert
-procedure and naming caches und wirft `AggregateError`, wenn ein Teil des
-cleanup fehlschlaegt. Setzen Sie `isRegisterShutdownHandlers: true`, um process
-signal handlers automatisch zu registrieren, oder rufen Sie
-`db.registerShutdownHandlers()` selbst auf.
-Diese handlers sind fuer standalone processes gedacht. Nach dem cleanup wird
-das urspruengliche signal erneut gesendet; ein zweites signal waehrend des
-cleanup folgt bereits dem Node.js default termination behavior. Frameworks
-sollten `destroy()` ueber ihren eigenen lifecycle hook aufrufen.
+`destroy()` beendet Abonnements, schließt den DataSource-Pool und leert die Prozedur- und Namenscaches. Schlägt ein Teil der Bereinigung fehl, wird die Promise mit einem `AggregateError` abgelehnt. Aufrufe von `destroy()` während oder nach dem Herunterfahren geben dieselbe Promise wie der erste Aufruf zurück. Gleichzeitige Aufrufe von `initDatabase()` teilen sich ebenfalls die laufende Initialisierungs-Promise.
 
-## Manueller materialization benchmark
+Sobald das Herunterfahren beginnt, werden Promises aus Methoden wie `call()`, `callSqlTransaction()`, `makeNotify()` und `getEntityManager()` mit `TypeOrmProcedureKit is shutting down or destroyed` abgelehnt. Synchrone Aufrufe wie der Zugriff über den Getter `dataSource` lösen einen Fehler aus.
 
-Fuehren Sie `npm run benchmark:postgre-materialization` manuell und ohne laute
-background workloads aus. Der JSON output enthaelt median, raw samples,
-nanoseconds pro row sowie Node.js version, platform und architecture. Das Tool
-ist bewusst ausserhalb von CI und hat keinen eingebauten baseline.
+Mit `isRegisterShutdownHandlers: true` registriert das Kit Prozesssignalhandler automatisch. Alternativ können Sie `db.registerShutdownHandlers()` selbst aufrufen. Diese Handler sind für eigenständige Prozesse gedacht. Nach dem Aufräumen wird das ursprüngliche Signal erneut gesendet. Ein zweites Signal während der Bereinigung löst das standardmäßige Beendigungsverhalten von Node.js aus. In Framework-Anwendungen rufen Sie `destroy()` über den Lebenszyklus-Hook des Frameworks auf.
 
-Ein Vergleich wird nur aktiviert, wenn beide positiven, von null verschiedenen
-Werte explizit angegeben werden:
+## Häufige Fragen
 
-```bash
-npm run benchmark:postgre-materialization -- \
-  --baseline-ns 20000 \
-  --max-regression-percent 10
+### Wie lese ich den Cursor einer Prozedur?
+
+Deklarieren Sie in Oracle einen `OUT SYS_REFCURSOR`, den das Kit bindet. In PostgreSQL kann ein `INOUT refcursor` den vom Kit erzeugten Portalnamen verwenden. Bei einem reinen `OUT refcursor` weisen Sie dem Portal vor dem Öffnen ausdrücklich einen Namen zu. `result.rows` enthält die zusammengeführten Zeilen. In `result.outBinds` steht jeder Cursor unter seinem Argumentnamen. Siehe [Schnellstart mit Oracle](#schnellstart-mit-oracle) und [Schnellstart mit PostgreSQL](#schnellstart-mit-postgresql).
+
+### Wie rufe ich eine PostgreSQL-Funktion auf?
+
+Verwenden Sie direktes SQL, beispielsweise `db.callSqlTransaction('SELECT billing.invoice_total(:customer_id)', { customer_id: 42 })`. Die Prozedur-API verwendet `CALL`.
+
+### Warum ist mein Prozedurargument NULL?
+
+Verwenden Sie den kleingeschriebenen Argumentnamen der Datenbank mit oder ohne Präfix `p_`, etwa `customer_id` für `p_customer_id`. Kopieren Sie geerbte Werte einer Klasseninstanz in eigene Eigenschaften. Siehe [Prozedurargumente binden](#prozedurargumente-binden).
+
+### Brauche ich Oracle Instant Client?
+
+Prozeduraufrufe und parametrisiertes SQL laufen im Thin-Modus ohne Instant Client. Installieren Sie für [CQN](#oracle-continuous-query-notification) den Oracle Client und aktivieren Sie den Thick-Modus.
+
+### Kann das Paket zusammen mit Upstream-TypeORM in einem Prozess laufen?
+
+Die Verwendung von Upstream-`typeorm` oder `@nestjs/typeorm` im selben Prozess wird weder unterstützt noch getestet. Importieren Sie Entitäten und Dekoratoren, die dieses Kit verwaltet, aus `typeorm-procedure-kit/typeorm`. Weitere Hinweise stehen in der [Dokumentation zum Fork](TYPEORM_FORK.md).
+
+### Wie verwende ich das Kit in NestJS?
+
+Importieren Sie `TypeOrmProcedureKitNestModule.forRoot()` oder `forRootAsync()` aus `typeorm-procedure-kit/nestjs`. Der Nest-Dienst initialisiert und beendet das Kit über die NestJS-Lebenszyklus-Hooks. Aktivieren Sie `app.enableShutdownHooks()` und lassen Sie `isRegisterShutdownHandlers` deaktiviert. Siehe [NestJS-Integration](#nestjs-integration).
+
+### Wie aktualisiere ich Metadaten nach einer Prozeduränderung?
+
+Setzen Sie `packagesSettings.isNeedDynamicallyUpdatePackagesInfo` auf `true` und lassen Sie die Datenbank das geänderte Schema oder Paket melden. Details zum PostgreSQL-Nachrichtenformat und zur Oracle-CQN-Abfrage finden Sie unter [Dynamische Aktualisierung der Paketmetadaten](#dynamische-aktualisierung-der-paketmetadaten).
+
+## Häufige Fehler
+
+- `TypeOrmProcedureKit is not initialized` – Rufen Sie `await initDatabase()` auf, bevor Sie die Laufzeitmethoden verwenden.
+- `Procedure packages are not configured` – Legen Sie `config.packagesSettings` an, bevor Sie `call()` verwenden.
+- `Procedure or package with name '...' not found` – Prüfen Sie das Format des Namens, `procedureObjectList` und die Sichtbarkeit der Datenbankmetadaten.
+- `Payload for call procedure must be an object or array or undefined or null` – Übergeben Sie an `call()` ein Objekt, ein Array, `undefined` oder `null`.
+- `Conflicting Oracle procedure payload keys: "amount" and "p_amount"` – Übergeben Sie nur einen Alias. Bei PostgreSQL enthält derselbe Fehler den Namen des jeweiligen Adapters.
+- `Raw SQL placeholder :id has no value in params; supplied keys: none` – Geben Sie eine eigene Eigenschaft für den Platzhalter an. Der Fehler nennt ausschließlich Schlüsselnamen.
+- `Unsafe SQL identifier for ...` – Namen von Prozeduren, Cursorn oder Benachrichtigungskanälen müssen dem zulässigen Bezeichnermuster entsprechen.
+
+### Fehlermeldungen in Datenbankergebnissen
+
+Das Kit erkennt eine Datenbankfehlermeldung in einer Zeile, wenn sie einen Codeschlüssel (`error_code`, `err_code`, `errorCode` oder `errCode`), einen Textschlüssel (`error_text`, `err_text`, `errorText` oder `errText`) und einen Fehlercode enthält. Die Zahl Null, eine Zeichenkette aus Nullen sowie ein leerer oder fehlender Code gelten als Erfolg. Bei einem Zeilenarray prüft das Kit die erste Zeile, sofern sie die einzige Zeile ist oder andere Schlüssel als die zweite enthält. Die Prüfung umfasst auch die oberste Ebene der Prozedurausgaben in `outBinds`. Verschachtelte Objekte und Benachrichtigungsdaten bleiben davon ausgenommen.
+
+Verwenden fachliche Spalten diese Namen, können Sie die Schlüssel in den Ausführungsoptionen ändern oder mit einer leeren Schlüsselliste die Prüfung für den Aufruf deaktivieren.
+
+```ts
+const rows = await db.callSqlTransaction(
+  'SELECT error_code, error_text FROM import_log',
+  {},
+  { errorEnvelopeKeys: { errorCodeKeys: [] } }
+);
 ```
 
-Der command endet mit einem Fehler, wenn der gemessene median die erlaubte
-Regression ueberschreitet.
+Datenbankausnahmen führen zu einem Rollback der Transaktion. Eine aus Ergebnisdaten gelesene Anwendungsfehlermeldung wird erst nach dem Commit ausgewertet. Deshalb kann ein Aufruf fehlschlagen, obwohl seine Schreibvorgänge bereits festgeschrieben wurden.
 
-## Haeufige Fehler
+## Mitwirken
 
-- `TypeOrmProcedureKit is not initialized`: rufen Sie `await initDatabase()` auf,
-  bevor runtime methods verwendet werden.
-- `Procedure packages are not configured`: setzen Sie `config.packagesSettings`,
-  bevor `call()` verwendet wird.
-- `Package "... " or process "... " not found`: pruefen Sie package names,
-  `procedureObjectList` und database metadata visibility.
-- `Payload for call procedure must be an object or array or undefined or null`:
-  uebergeben Sie keinen scalar payload an `call()`.
-- `Unsafe SQL identifier for ...`: procedure, cursor oder notification channel
-  names muessen dem supported identifier pattern entsprechen.
-- Nur ein top-level procedure error envelope mit einem nonzero code key
-  (`error_code`/`err_code` oder `errorCode`/`errCode`) und einem text key
-  (`error_text`/`err_text` oder `errorText`/`errText`) wird in `ServerError`
-  umgewandelt; business rows und nested objects werden nicht rekursiv gescannt.
+[CONTRIBUTING.md](../CONTRIBUTING.md) beschreibt die Prüfungen für Beiträge und den manuellen Benchmark zur Materialisierung mit `npm run benchmark:postgres-materialization`. Stellen Sie Fragen zur Verwendung in den [GitHub Discussions](https://github.com/PaulBudanov/typeorm-procedure-kit/discussions).
 
-## License
+## Lizenz
 
-MIT.
+[MIT](../LICENSE.md).
