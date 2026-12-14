@@ -81,6 +81,7 @@ database-specific entity variants.
 | PostgreSQL                   | Procedures were introduced in 11 and pure `OUT` parameters in 14                                                         | PostgreSQL 16 integration                           |
 | Oracle Database              | PL/SQL `RECORD` arguments need 12.1 or later. Client-initiated CQN needs Oracle Database and Oracle Client 19.4 or later | Oracle Database Free 23.26 integration              |
 
+We build with TypeScript 7 and check the published declarations with TypeScript 6 and 7.
 Published ESM and CommonJS builds target ES2022. Enable TypeScript decorators when
 using entity decorators. Install `@nestjs/core` when your application uses NestJS.
 

@@ -13,6 +13,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import ts from 'typescript';
+
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const tempRoot = await mkdtemp(join(tmpdir(), 'typeorm-procedure-kit-'));
 const maxPackedBytes = 1_500_000;
@@ -279,6 +281,11 @@ try {
   const { filename, tarballPath } = packProject();
 
   const consumerRoot = join(tempRoot, 'consumer');
+  // The compatibility package's own version differs from the compiler it exposes.
+  const ts6 = ts.version;
+  const ts7 = await getInstalledVersion('@typescript/native-7');
+  assert.match(ts6, /^6\./);
+  assert.match(ts7, /^7\./);
   await mkdir(consumerRoot, { recursive: true });
   await writeFile(
     join(consumerRoot, 'package.json'),
@@ -289,7 +296,8 @@ try {
         dependencies: await getScenarioDependencies(),
         devDependencies: {
           '@types/node': await getInstalledVersion('@types/node'),
-          typescript: await getInstalledVersion('typescript'),
+          typescript: ts7,
+          typescript6: `npm:typescript@${ts6}`,
         },
       },
       null,
@@ -755,6 +763,17 @@ import nest = require('typeorm-procedure-kit/nestjs');
 ${nestTypes}`
     );
   }
+  // Both packages provide a tsc binary. Invoke each explicitly, independent of npm link order.
+  const compilers = new Map([
+    [join(consumerRoot, 'node_modules/typescript/bin/tsc'), ts7],
+    [join(consumerRoot, 'node_modules/typescript6/bin/tsc'), ts6],
+  ]);
+  for (const [compiler, version] of compilers) {
+    assert.equal(
+      run(process.execPath, [compiler, '--version'], consumerRoot).trim(),
+      `Version ${version}`
+    );
+  }
   for (const moduleMode of ['Node16', 'NodeNext']) {
     const include = ['consumer.ts', 'consumer.cts'];
     // Node16 cannot model require(esm) for Nest 12. Keep all other CJS checks.
@@ -778,20 +797,16 @@ ${nestTypes}`
       join(consumerRoot, 'tsconfig.json'),
       JSON.stringify({ compilerOptions, include }, null, 2)
     );
-    run(
-      process.execPath,
-      [
-        join(consumerRoot, 'node_modules/typescript/bin/tsc'),
-        '-p',
-        'tsconfig.json',
-        '--pretty',
-        'false',
-      ],
-      consumerRoot
-    );
-    console.log(
-      `Strict TypeScript ${moduleMode} passed for ${include.join(', ')}`
-    );
+    for (const [compiler, version] of compilers) {
+      run(
+        process.execPath,
+        [compiler, '-p', 'tsconfig.json', '--pretty', 'false'],
+        consumerRoot
+      );
+      console.log(
+        `Strict TypeScript ${version} ${moduleMode} passed for ${include.join(', ')}`
+      );
+    }
   }
 
   console.log(

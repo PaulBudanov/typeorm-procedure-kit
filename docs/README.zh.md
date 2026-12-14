@@ -74,6 +74,7 @@
 | PostgreSQL                | 11 引入存储过程，14 引入纯 `OUT` 参数                                                                                 | 使用 PostgreSQL 16 进行集成测试                  |
 | Oracle Database           | PL/SQL `RECORD` 参数需要 12.1 或更高版本。客户端发起的 CQN 需要 Oracle Database 与 Oracle Client 均为 19.4 或更高版本 | 使用 Oracle Database Free 23.26 进行集成测试     |
 
+本包使用 TypeScript 7 构建，发布包中的类型声明通过 TypeScript 6 和 7 的检查。
 发布的 ESM 和 CommonJS 构建以 ES2022 为目标。使用实体装饰器时，请在 TypeScript 中启用装饰器。应用使用 NestJS 时，请安装 `@nestjs/core`。
 
 ## 安装

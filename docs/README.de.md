@@ -74,6 +74,7 @@ Das Kit eignet sich für Node.js- oder NestJS-Dienste, die vorhandene Oracle- od
 | PostgreSQL                   | Prozeduren ab Version 11, reine `OUT`-Parameter ab Version 14                                               | Integrationstests mit PostgreSQL 16                       |
 | Oracle Database              | PL/SQL-`RECORD`-Argumente ab 12.1. Clientinitiierte CQN benötigt Oracle Database und Oracle Client ab 19.4. | Integrationstests mit Oracle Database Free 23.26          |
 
+Wir erstellen das Paket mit TypeScript 7 und prüfen die veröffentlichten Typdeklarationen mit TypeScript 6 und 7.
 Die veröffentlichten ESM- und CommonJS-Builds verwenden ES2022 als Ziel. Aktivieren Sie TypeScript-Dekoratoren, wenn Sie Entitätsdekoratoren verwenden. Installieren Sie `@nestjs/core`, wenn Ihre Anwendung NestJS verwendet.
 
 ## Installation
