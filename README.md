@@ -10,10 +10,13 @@ and ships a NestJS module and an Oracle/PostgreSQL TypeORM-compatible ORM.
 
 <p align="center">
   <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="npm version" src="https://img.shields.io/npm/v/typeorm-procedure-kit?color=cb3837&logo=npm"></a>
+  <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="Monthly npm downloads" src="https://img.shields.io/npm/dm/typeorm-procedure-kit?color=cb3837&logo=npm"></a>
   <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="types included" src="https://img.shields.io/npm/types/typeorm-procedure-kit?color=3178c6&logo=typescript"></a>
   <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="node version" src="https://img.shields.io/node/v/typeorm-procedure-kit?color=339933&logo=node.js"></a>
   <a href="LICENSE.md"><img alt="license" src="https://img.shields.io/npm/l/typeorm-procedure-kit?color=0ea5e9"></a>
   <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml"><img alt="CI workflow" src="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml/badge.svg"></a>
+  <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml"><img alt="Security checks with CodeQL and npm audit" src="https://img.shields.io/badge/security-CodeQL%20%2B%20npm%20audit-2563eb?logo=github"></a>
+  <a href="https://socket.dev/npm/package/typeorm-procedure-kit"><img alt="Socket package score" src="https://socket.dev/api/badge/npm/package/typeorm-procedure-kit"></a>
   <a href="#supported-versions"><img alt="Oracle and PostgreSQL" src="https://img.shields.io/badge/databases-Oracle%20%7C%20PostgreSQL-336791"></a>
   <a href="#nestjs-integration"><img alt="NestJS 10, 11 and 12" src="https://img.shields.io/badge/NestJS-10%20%7C%2011%20%7C%2012-e0234e?logo=nestjs"></a>
 </p>

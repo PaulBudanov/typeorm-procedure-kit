@@ -11,10 +11,13 @@ Node.js и TypeScript. При запуске библиотека загружа
 
 <p align="center">
   <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="Версия в npm" src="https://img.shields.io/npm/v/typeorm-procedure-kit?color=cb3837&logo=npm"></a>
+  <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="Скачивания с npm за месяц" src="https://img.shields.io/npm/dm/typeorm-procedure-kit?color=cb3837&logo=npm"></a>
   <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="Декларации типов" src="https://img.shields.io/npm/types/typeorm-procedure-kit?color=3178c6&logo=typescript"></a>
   <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="Версия Node.js" src="https://img.shields.io/node/v/typeorm-procedure-kit?color=339933&logo=node.js"></a>
   <a href="../LICENSE.md"><img alt="Лицензия" src="https://img.shields.io/npm/l/typeorm-procedure-kit?color=0ea5e9"></a>
   <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml"><img alt="Проверки CI" src="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml/badge.svg"></a>
+  <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml"><img alt="Проверки безопасности с помощью CodeQL и npm audit" src="https://img.shields.io/badge/security-CodeQL%20%2B%20npm%20audit-2563eb?logo=github"></a>
+  <a href="https://socket.dev/npm/package/typeorm-procedure-kit"><img alt="Оценка пакета на Socket" src="https://socket.dev/api/badge/npm/package/typeorm-procedure-kit"></a>
   <a href="#поддерживаемые-версии"><img alt="Oracle и PostgreSQL" src="https://img.shields.io/badge/databases-Oracle%20%7C%20PostgreSQL-336791"></a>
   <a href="#интеграция-с-nestjs"><img alt="NestJS 10, 11 и 12" src="https://img.shields.io/badge/NestJS-10%20%7C%2011%20%7C%2012-e0234e?logo=nestjs"></a>
 </p>

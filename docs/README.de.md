@@ -6,10 +6,13 @@ Das Kit führt auch parametrisiertes SQL in Transaktionen aus, empfängt Benachr
 
 <p align="center">
   <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="npm-Version" src="https://img.shields.io/npm/v/typeorm-procedure-kit?color=cb3837&logo=npm"></a>
+  <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="Monatliche npm-Downloads" src="https://img.shields.io/npm/dm/typeorm-procedure-kit?color=cb3837&logo=npm"></a>
   <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="TypeScript-Typen enthalten" src="https://img.shields.io/npm/types/typeorm-procedure-kit?color=3178c6&logo=typescript"></a>
   <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="Node.js-Versionen" src="https://img.shields.io/node/v/typeorm-procedure-kit?color=339933&logo=node.js"></a>
   <a href="../LICENSE.md"><img alt="Lizenz" src="https://img.shields.io/npm/l/typeorm-procedure-kit?color=0ea5e9"></a>
   <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml"><img alt="CI-Workflow" src="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml/badge.svg"></a>
+  <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml"><img alt="Sicherheitsprüfungen mit CodeQL und npm audit" src="https://img.shields.io/badge/security-CodeQL%20%2B%20npm%20audit-2563eb?logo=github"></a>
+  <a href="https://socket.dev/npm/package/typeorm-procedure-kit"><img alt="Paketbewertung bei Socket" src="https://socket.dev/api/badge/npm/package/typeorm-procedure-kit"></a>
   <a href="#unterstützte-versionen"><img alt="Oracle und PostgreSQL" src="https://img.shields.io/badge/databases-Oracle%20%7C%20PostgreSQL-336791"></a>
   <a href="#nestjs-integration"><img alt="NestJS 10, 11 und 12" src="https://img.shields.io/badge/NestJS-10%20%7C%2011%20%7C%2012-e0234e?logo=nestjs"></a>
 </p>
