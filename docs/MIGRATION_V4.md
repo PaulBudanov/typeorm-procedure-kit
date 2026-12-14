@@ -6,8 +6,9 @@ changes when moving from v3. The NestJS service and its injected providers use
 the same runtime contracts.
 
 The Oracle peer range remains `^6.0.0 || ^7.0.0`. Use `npm install oracledb@7`
-for new Oracle installations. The NestJS peer range remains
-`@nestjs/common@^10.4.16 || ^11.0.16`.
+for new Oracle installations. Version 4.0.0 declared the optional NestJS peer
+`@nestjs/common@^10.4.16 || ^11.0.16`. See the [current compatibility table](../README.md#supported-versions)
+and [NestJS integration guide](../README.md#nestjs-integration) for later releases.
 
 ## Upgrade checklist
 

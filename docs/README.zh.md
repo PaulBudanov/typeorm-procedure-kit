@@ -11,7 +11,7 @@
   <a href="../LICENSE.md"><img alt="许可证" src="https://img.shields.io/npm/l/typeorm-procedure-kit?color=0ea5e9"></a>
   <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml"><img alt="CI 工作流" src="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml/badge.svg"></a>
   <a href="#支持的版本"><img alt="Oracle and PostgreSQL" src="https://img.shields.io/badge/databases-Oracle%20%7C%20PostgreSQL-336791"></a>
-  <a href="#nestjs-集成"><img alt="NestJS 10 and 11" src="https://img.shields.io/badge/NestJS-10%20%7C%2011-e0234e?logo=nestjs"></a>
+  <a href="#nestjs-集成"><img alt="NestJS 10、11 和 12" src="https://img.shields.io/badge/NestJS-10%20%7C%2011%20%7C%2012-e0234e?logo=nestjs"></a>
 </p>
 
 ## 翻译
@@ -66,7 +66,7 @@
 | Node.js                   | `>=20`                                                                                                                | CI 矩阵包含 20、22 和 24                         |
 | PostgreSQL 驱动 `pg`      | `^8.5.1`                                                                                                              | PostgreSQL 集成测试使用锁文件中的 8.x            |
 | Oracle 驱动 `oracledb`    | `^6.0.0 \|\| ^7.0.0`                                                                                                  | Oracle 集成测试使用 7.x，覆盖 Thin 和 Thick 模式 |
-| `@nestjs/common`（可选）  | `^10.4.16 \|\| ^11.0.16`                                                                                              | 安装消费场景覆盖 NestJS 10 和 11                 |
+| `@nestjs/common`（可选）  | `^10.4.16 \|\| ^11.0.16 \|\| ^12.0.1`                                                                                 | 安装测试覆盖 NestJS 10、11 和 12                |
 | `pg-query-stream`（可选） | `^4.12.0`                                                                                                             | PostgreSQL 流式 API                              |
 | PostgreSQL                | 11 引入存储过程，14 引入纯 `OUT` 参数                                                                                 | 使用 PostgreSQL 16 进行集成测试                  |
 | Oracle Database           | PL/SQL `RECORD` 参数需要 12.1 或更高版本。客户端发起的 CQN 需要 Oracle Database 与 Oracle Client 均为 19.4 或更高版本 | 使用 Oracle Database Free 23.26 进行集成测试     |
@@ -633,6 +633,10 @@ Oracle 的读取处理程序对 REF CURSOR 行和普通查询行都只执行一�
 `DateFormatter.convertTimeZone()` 默认包含数值偏移，如 `2024-01-02T03:00:00.000+03:00`。UTC 序列化器继续使用 `Z` 后缀。
 
 ## NestJS 集成
+
+使用 **NestJS 12** 时，请在应用中安装相同版本的 `@nestjs/common` 和 `@nestjs/core`，最低版本为 12.0.1。请使用 Node.js 20.x（至少 20.19）、22.x（至少 22.12）或 24.x。CommonJS 需要[支持 `require(esm)`](https://docs.nestjs.com/migration-guide)。
+
+在 NestJS 12 中对 `typeorm-procedure-kit/nestjs` 进行严格类型检查时，CommonJS 项目应将 TypeScript 的 `module` 和 `moduleResolution` 都设为 `NodeNext`。ESM 项目可使用 `Node16` 或 `NodeNext`。
 
 ```ts
 import { Logger, Module } from '@nestjs/common';

@@ -16,7 +16,7 @@ Node.js и TypeScript. При запуске библиотека загружа
   <a href="../LICENSE.md"><img alt="Лицензия" src="https://img.shields.io/npm/l/typeorm-procedure-kit?color=0ea5e9"></a>
   <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml"><img alt="Проверки CI" src="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml/badge.svg"></a>
   <a href="#поддерживаемые-версии"><img alt="Oracle и PostgreSQL" src="https://img.shields.io/badge/databases-Oracle%20%7C%20PostgreSQL-336791"></a>
-  <a href="#интеграция-с-nestjs"><img alt="NestJS 10 и 11" src="https://img.shields.io/badge/NestJS-10%20%7C%2011-e0234e?logo=nestjs"></a>
+  <a href="#интеграция-с-nestjs"><img alt="NestJS 10, 11 и 12" src="https://img.shields.io/badge/NestJS-10%20%7C%2011%20%7C%2012-e0234e?logo=nestjs"></a>
 </p>
 
 ## Переводы
@@ -106,7 +106,7 @@ Node.js и TypeScript. При запуске библиотека загружа
 | Node.js                           | `>=20`                                                                                                                                                               | В матрице CI настроены версии 20, 22 и 24                         |
 | Драйвер PostgreSQL `pg`           | `^8.5.1`                                                                                                                                                             | Интеграционные тесты используют версию 8.x из lock-файла          |
 | Драйвер Oracle `oracledb`         | `^6.0.0 \|\| ^7.0.0`                                                                                                                                                 | Интеграционные тесты используют версию 7.x в режимах Thin и Thick |
-| `@nestjs/common` (необязательно)  | `^10.4.16 \|\| ^11.0.16`                                                                                                                                             | В матрице проверок потребителей пакета настроены NestJS 10 и 11   |
+| `@nestjs/common` (необязательно)  | `^10.4.16 \|\| ^11.0.16 \|\| ^12.0.1`                                                                                                                                | Проверка установленного пакета с NestJS 10, 11 и 12               |
 | `pg-query-stream` (необязательно) | `^4.12.0`                                                                                                                                                            | API потокового чтения PostgreSQL                                  |
 | PostgreSQL                        | Процедуры появились в версии 11, параметры `OUT` без входного значения в версии 14                                                                                   | Интеграционные тесты на PostgreSQL 16                             |
 | Oracle Database                   | Для аргументов PL/SQL `RECORD` нужна версия 12.1 или новее. Для CQN с подключением по инициативе клиента нужны Oracle Database и Oracle Client версии 19.4 или новее | Интеграционные тесты на Oracle Database Free 23.26                |
@@ -921,6 +921,15 @@ DataSource, EntityManager, репозитории, QueryBuilder и потоко�
 `Z`.
 
 ## Интеграция с NestJS
+
+Для **NestJS 12** установите в приложении одинаковые версии `@nestjs/common`
+и `@nestjs/core`, начиная с 12.0.1. Используйте Node.js от 20.19 в ветке 20.x,
+от 22.12 в ветке 22.x или ветку 24.x. Для CommonJS нужна
+[поддержка `require(esm)`](https://docs.nestjs.com/migration-guide).
+
+Для строгой проверки типов `typeorm-procedure-kit/nestjs` с NestJS 12
+в приложении CommonJS задайте `NodeNext` для `module` и `moduleResolution`.
+В ESM работают оба режима TypeScript, `Node16` и `NodeNext`.
 
 ```ts
 import { Logger, Module } from '@nestjs/common';

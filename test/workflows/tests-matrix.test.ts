@@ -13,14 +13,48 @@ const integrationTestsDirectory = fileURLToPath(
 describe('unified CI workflow', (): void => {
   it('runs every consumer scenario on every supported Node.js version', async (): Promise<void> => {
     const workflow = await readFile(testsWorkflowPath, 'utf8');
+    const consumerJob = workflow.match(
+      /^ {2}package-consumer:\n([\s\S]*?)(?=^ {2}[\w-]+:\n)/m
+    )?.[1];
+    if (!consumerJob) throw new Error('Package consumer job is missing');
+    const scenarios = consumerJob.match(/scenario:\s*\[([^\]]+)\]/u)?.[1];
 
     expect(workflow).toMatch(/^name: CI$/m);
-    expect(workflow).toContain('node-version: [20, 22, 24]');
-    expect(workflow).toMatch(
-      /scenario:\s*\[vendor-neutral, postgres, postgres-min, oracle, nest10, nest11\]/
-    );
-    expect(workflow).toContain(
+    expect(consumerJob).toMatch(/node-version:\s*\[\s*20,\s*22,\s*24\s*\]/u);
+    expect(
+      scenarios
+        ?.trim()
+        .replace(/,$/u, '')
+        .split(/\s*,\s*/u)
+    ).toEqual([
+      'vendor-neutral',
+      'postgres',
+      'postgres-min',
+      'oracle',
+      'nest10',
+      'nest11',
+      'nest12-min',
+      'nest12',
+    ]);
+    expect(consumerJob).not.toMatch(/^\s*exclude:/m);
+    const setupNode = consumerJob
+      .split(/^ {6}- /m)
+      .find((step) => step.includes('uses: actions/setup-node@'));
+    expect(setupNode).toContain('node-version: ${{ matrix.node-version }}');
+    expect(consumerJob).toContain(
       'name: Tarball consumer — Node ${{ matrix.node-version }} — ${{ matrix.scenario }}'
+    );
+    expect(consumerJob).toContain(
+      'PROCEDURE_KIT_CONSUMER_SCENARIO: ${{ matrix.scenario }}'
+    );
+    expect(consumerJob).toContain('run: npm run check:package-consumer');
+    const ciJob = workflow.split('\n  ci:\n')[1];
+    expect(ciJob).toContain('      - package-consumer');
+    expect(ciJob).toContain(
+      'CONSUMER_RESULT: ${{ needs.package-consumer.result }}'
+    );
+    expect(ciJob).toMatch(
+      /for result in .*"\$CONSUMER_RESULT".*; do\s+test "\$result" = 'success'/u
     );
   });
 

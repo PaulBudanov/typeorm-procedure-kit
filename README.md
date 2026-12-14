@@ -15,7 +15,7 @@ and ships a NestJS module and an Oracle/PostgreSQL TypeORM-compatible ORM.
   <a href="LICENSE.md"><img alt="license" src="https://img.shields.io/npm/l/typeorm-procedure-kit?color=0ea5e9"></a>
   <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml"><img alt="CI workflow" src="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml/badge.svg"></a>
   <a href="#supported-versions"><img alt="Oracle and PostgreSQL" src="https://img.shields.io/badge/databases-Oracle%20%7C%20PostgreSQL-336791"></a>
-  <a href="#nestjs-integration"><img alt="NestJS 10 and 11" src="https://img.shields.io/badge/NestJS-10%20%7C%2011-e0234e?logo=nestjs"></a>
+  <a href="#nestjs-integration"><img alt="NestJS 10, 11 and 12" src="https://img.shields.io/badge/NestJS-10%20%7C%2011%20%7C%2012-e0234e?logo=nestjs"></a>
 </p>
 
 ## Translations
@@ -73,7 +73,7 @@ database-specific entity variants.
 | Node.js                      | `>=20`                                                                                                                   | CI matrix configures 20, 22, and 24                 |
 | PostgreSQL driver `pg`       | `^8.5.1`                                                                                                                 | PostgreSQL integration uses 8.x from the lockfile   |
 | Oracle driver `oracledb`     | `^6.0.0 \|\| ^7.0.0`                                                                                                     | Oracle integration uses 7.x in Thin and Thick modes |
-| `@nestjs/common` (optional)  | `^10.4.16 \|\| ^11.0.16`                                                                                                 | Package consumer matrix configures NestJS 10 and 11 |
+| `@nestjs/common` (optional)  | `^10.4.16 \|\| ^11.0.16 \|\| ^12.0.1`                                                                                    | Installed consumers with NestJS 10, 11 and 12       |
 | `pg-query-stream` (optional) | `^4.12.0`                                                                                                                | PostgreSQL streaming APIs                           |
 | PostgreSQL                   | Procedures were introduced in 11 and pure `OUT` parameters in 14                                                         | PostgreSQL 16 integration                           |
 | Oracle Database              | PL/SQL `RECORD` arguments need 12.1 or later. Client-initiated CQN needs Oracle Database and Oracle Client 19.4 or later | Oracle Database Free 23.26 integration              |
@@ -876,6 +876,14 @@ repeated executions of a statement.
 (`2024-01-02T03:00:00.000+03:00`). UTC serializers keep their `Z` format.
 
 ## NestJS integration
+
+For **NestJS 12**, install matching versions of `@nestjs/common` and
+`@nestjs/core` in your application, starting at 12.0.1. Use Node.js 20.19+
+on 20.x, 22.12+ on 22.x, or 24.x. CommonJS requires [`require(esm)` support](https://docs.nestjs.com/migration-guide).
+
+For strict TypeScript checks of `typeorm-procedure-kit/nestjs` with NestJS 12,
+set both `module` and `moduleResolution` to `NodeNext` for CommonJS.
+ESM supports both `Node16` and `NodeNext`.
 
 ```ts
 import { Logger, Module } from '@nestjs/common';

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
   access,
@@ -43,6 +44,7 @@ const requiredPackagePaths = [
   'package.json',
 ];
 const minimumPostgresPeers = { pg: '8.5.1', 'pg-query-stream': '4.12.0' };
+const minimumNest12 = '12.0.1';
 const sourcePackageJson = JSON.parse(
   await readFile(join(projectRoot, 'package.json'), 'utf8')
 );
@@ -54,9 +56,12 @@ const supportedScenarios = new Set([
   'oracle',
   'nest10',
   'nest11',
+  'nest12-min',
+  'nest12',
 ]);
 const scenario =
   process.env.PROCEDURE_KIT_CONSUMER_SCENARIO ?? process.argv[2] ?? 'combined';
+const isNest12 = scenario === 'nest12-min' || scenario === 'nest12';
 
 if (!supportedScenarios.has(scenario)) {
   throw new Error(
@@ -212,9 +217,14 @@ async function pathExists(path) {
   }
 }
 
-/** Resolves the exact dependencies to install for the selected consumer scenario. */
+/** Returns the dependency versions or ranges for the isolated consumer. */
 async function getScenarioDependencies() {
   if (scenario === 'postgres-min') return minimumPostgresPeers;
+  if (isNest12) {
+    const version =
+      scenario === 'nest12-min' ? minimumNest12 : `^${minimumNest12}`;
+    return { '@nestjs/common': version, '@nestjs/core': version };
+  }
 
   const dependencies = {};
 
@@ -255,11 +265,13 @@ function shouldLoadOracle() {
   return scenario === 'combined' || scenario === 'oracle';
 }
 
+/** Returns whether the given runtime package belongs in this consumer. */
 function expectedRuntimePeer(packageName) {
   if (packageName === 'pg') return shouldLoadPostgres();
   if (packageName === 'pg-query-stream') return shouldLoadPostgres();
   if (packageName === 'oracledb') return shouldLoadOracle();
   if (packageName === '@nestjs/common') return shouldImportNest();
+  if (packageName === '@nestjs/core') return isNest12;
   return false;
 }
 
@@ -329,6 +341,7 @@ try {
     'pg-query-stream',
     'oracledb',
     '@nestjs/common',
+    '@nestjs/core',
   ]) {
     const isInstalled = await pathExists(
       join(consumerRoot, 'node_modules', ...runtimePeer.split('/'))
@@ -340,6 +353,31 @@ try {
         } runtime peer ${runtimePeer}`
       );
     }
+  }
+
+  if (isNest12) {
+    for (const peer of ['@nestjs/common', '@nestjs/core']) {
+      const version = await getInstalledVersion(peer, consumerRoot);
+      console.log(`${scenario} installed ${peer}@${version}`);
+      if (scenario === 'nest12-min') assert.equal(version, minimumNest12);
+      else assert.match(version, /^12\./);
+    }
+    const checkResolution = `
+      import assert from 'node:assert/strict';
+      import { createRequire } from 'node:module';
+      import { resolve, sep } from 'node:path';
+      import { fileURLToPath } from 'node:url';
+
+      const require = createRequire(import.meta.url);
+      const root = resolve('node_modules') + sep;
+      for (const name of ['typeorm-procedure-kit/nestjs', '@nestjs/common', '@nestjs/core']) {
+        const esm = fileURLToPath(import.meta.resolve(name));
+        const cjs = require.resolve(name);
+        assert.ok(esm.startsWith(root), esm);
+        assert.ok(cjs.startsWith(root), cjs);
+      }
+    `;
+    run('node', ['--input-type=module', '-e', checkResolution], consumerRoot);
   }
 
   if (scenario === 'postgres-min') {
@@ -367,7 +405,132 @@ try {
     run('node', ['-e', `require('${subpath}')`], consumerRoot);
   }
 
-  if (shouldImportNest()) {
+  if (isNest12) {
+    // Each format gets its own process. Only the database boundary is stubbed.
+    const nestSmoke = `
+      const { TypeOrmProcedureKitNestModule: KitModule, TypeOrmProcedureKitNestService: Service } = kit;
+      const config = {
+        logger: { module: console },
+        config: {
+          type: 'postgres',
+          master: { host: 'localhost', port: 5432, database: 'db', username: 'user', password: '' },
+          poolSize: 1,
+          parseInt8AsNumber: false,
+        },
+      };
+      const injections = [
+        [kit.InjectCallProcedure, kit.CALL_PROCEDURE],
+        [kit.InjectCallSql, kit.CALL_SQL],
+        [kit.InjectGetDataSource, kit.GET_DATA_SOURCE],
+        [kit.InjectMakeNotify, kit.MAKE_NOTIFY],
+        [kit.InjectUnlistenNotify, kit.UNLISTEN_NOTIFY],
+        [kit.InjectSetSerializer, kit.SET_SERIALIZER],
+        [kit.InjectDeleteSerializer, kit.DELETE_SERIALIZER],
+        [kit.InjectDeleteAllSerializers, kit.DELETE_ALL_SERIALIZERS],
+      ];
+      class Client {
+        /** Captures the methods injected by the importing module. */
+        constructor(...methods) {
+          this.methods = methods;
+        }
+      }
+      for (const [index, [decorate]] of injections.entries()) {
+        decorate()(Client, undefined, index);
+      }
+      common.Injectable()(Client);
+
+      /** Starts an independent application with the given registration. */
+      function start(registration) {
+        class App {}
+        common.Module({ imports: [registration], providers: [Client] })(App);
+        return NestFactory.createApplicationContext(App, { logger: false, abortOnError: false });
+      }
+
+      /** Exercises both registrations, including awaited shutdown and failed startup. */
+      async function checkNest() {
+        const key = Symbol('settings');
+        class Settings {}
+        common.Module({
+          providers: [{ provide: key, useValue: config }],
+          exports: [key],
+        })(Settings);
+        let factoryReady = false;
+        const asyncRegistration = KitModule.forRootAsync({
+          imports: [Settings],
+          inject: [key],
+          /** Resolve the injected configuration on the next event loop turn. */
+          async useFactory(resolved) {
+            assert.strictEqual(resolved, config);
+            await delay();
+            factoryReady = true;
+            return resolved;
+          },
+        });
+
+        for (const registration of [KitModule.forRoot(config), asyncRegistration]) {
+          const events = [];
+          const calls = [];
+          Service.prototype.initDatabase = async () => {
+            if (registration === asyncRegistration) assert.ok(factoryReady);
+            await delay();
+            events.push('init');
+          };
+          Service.prototype.destroy = async () => {
+            await delay();
+            events.push('close');
+          };
+          Service.prototype.call = async (name, args) => {
+            calls.push([name, args]);
+            return { rows: [], outBinds: {} };
+          };
+          const app = await start(registration);
+          try {
+            assert.deepEqual(events, ['init']);
+            assert.strictEqual(app.get(Service), app.get(kit.DATABASE_SERVICE_TOKEN));
+            const { methods } = app.get(Client);
+            for (const [index, [, token]] of injections.entries()) {
+              assert.equal(typeof methods[index], 'function');
+              assert.strictEqual(methods[index], app.get(token));
+            }
+            await methods[0]('pkg.run', { id: 4 });
+            assert.deepEqual(calls, [['pkg.run', { id: 4 }]]);
+          } finally {
+            await app.close();
+          }
+          assert.deepEqual(events, ['init', 'close']);
+        }
+
+        const failure = new Error('Database initialization failed');
+        Service.prototype.initDatabase = async () => { throw failure; };
+        await assert.rejects(start(KitModule.forRoot(config)), (error) => error === failure);
+      }
+    `;
+    const esmNestSmoke = `
+      import assert from 'node:assert/strict';
+      import { setImmediate as delay } from 'node:timers/promises';
+      import * as common from '@nestjs/common';
+      import { NestFactory } from '@nestjs/core';
+      import * as kit from 'typeorm-procedure-kit/nestjs';
+      ${nestSmoke}
+      await checkNest();
+    `;
+    const cjsNestSmoke = `
+      const assert = require('node:assert/strict');
+      const { setImmediate: delay } = require('node:timers/promises');
+      const common = require('@nestjs/common');
+      const { NestFactory } = require('@nestjs/core');
+      const kit = require('typeorm-procedure-kit/nestjs');
+      ${nestSmoke}
+      // An unresolved promise alone cannot keep a CommonJS process alive.
+      process.exitCode = 1;
+      checkNest().then(() => { process.exitCode = 0; }, console.error);
+    `;
+    run('node', ['--input-type=module', '-e', esmNestSmoke], consumerRoot);
+    run('node', ['-e', cjsNestSmoke], consumerRoot);
+    console.log(
+      'NestJS ESM and CJS passed forRoot, forRootAsync, DI, shutdown and failed startup.'
+    );
+  } else if (shouldImportNest()) {
     run(
       'node',
       [
@@ -504,26 +667,20 @@ try {
     run('node', ['-e', cjsOracleSmoke], consumerRoot);
   }
 
-  await writeFile(
-    join(consumerRoot, 'tsconfig.json'),
-    `${JSON.stringify(
-      {
-        compilerOptions: {
-          target: 'ES2022',
-          strict: true,
-          noEmit: true,
-          noUnusedLocals: true,
-          noUnusedParameters: true,
-          skipLibCheck: false,
-          types: ['node'],
-          verbatimModuleSyntax: true,
-        },
-        include: ['consumer.ts', 'consumer.cts'],
-      },
-      null,
-      2
-    )}\n`
-  );
+  const nestTypes = `
+declare const config: IModuleConfig;
+nest.TypeOrmProcedureKitNestModule.forRoot(config);
+nest.TypeOrmProcedureKitNestModule.forRootAsync({
+  inject: ['cfg'],
+  useFactory: async (resolved: IModuleConfig) => resolved,
+});
+
+class Client {
+  /** Receives the procedure method from Nest. */
+  constructor(@nest.InjectCallProcedure() readonly call: nest.TCallProcedure) {}
+}
+void Client;
+`;
   await writeFile(
     join(consumerRoot, 'consumer.ts'),
     `import type {
@@ -563,7 +720,9 @@ export type ConsumerDataSource = DataSource;
 export type { TEntityTargets } from 'typeorm-procedure-kit/typeorm-extend';
 ${
   shouldImportNest()
-    ? "export type { TCallProcedure } from 'typeorm-procedure-kit/nestjs';"
+    ? `import * as nest from 'typeorm-procedure-kit/nestjs';
+export type { TCallProcedure } from 'typeorm-procedure-kit/nestjs';
+${nestTypes}`
     : ''
 }
 `
@@ -573,11 +732,7 @@ ${
     `import kitPackage = require('typeorm-procedure-kit');
 import typeormPackage = require('typeorm-procedure-kit/typeorm');
 import typeormExtendPackage = require('typeorm-procedure-kit/typeorm-extend');
-${
-  shouldImportNest()
-    ? "import nestPackage = require('typeorm-procedure-kit/nestjs');"
-    : ''
-}
+
 const acceptDeclarationTypes = (
   _config: kitPackage.IModuleConfig,
   _result: kitPackage.IProcedureResult<unknown>,
@@ -588,31 +743,59 @@ void [
   kitPackage.TypeOrmProcedureKit,
   typeormPackage.DataSource,
   typeormExtendPackage.ExtendEntity,
-  ${shouldImportNest() ? 'nestPackage.TypeOrmProcedureKitNestModule,' : ''}
   acceptDeclarationTypes,
 ];
 `
   );
+  if (shouldImportNest()) {
+    await writeFile(
+      join(consumerRoot, 'nest-consumer.cts'),
+      `import type { IModuleConfig } from 'typeorm-procedure-kit';
+import nest = require('typeorm-procedure-kit/nestjs');
+${nestTypes}`
+    );
+  }
   for (const moduleMode of ['Node16', 'NodeNext']) {
+    const include = ['consumer.ts', 'consumer.cts'];
+    // Node16 cannot model require(esm) for Nest 12. Keep all other CJS checks.
+    if (shouldImportNest() && !(isNest12 && moduleMode === 'Node16')) {
+      include.push('nest-consumer.cts');
+    }
+    const compilerOptions = {
+      target: 'ES2022',
+      strict: true,
+      noEmit: true,
+      noUnusedLocals: true,
+      noUnusedParameters: true,
+      skipLibCheck: false,
+      types: ['node'],
+      verbatimModuleSyntax: true,
+      experimentalDecorators: shouldImportNest(),
+      module: moduleMode,
+      moduleResolution: moduleMode,
+    };
+    await writeFile(
+      join(consumerRoot, 'tsconfig.json'),
+      JSON.stringify({ compilerOptions, include }, null, 2)
+    );
     run(
       process.execPath,
       [
         join(consumerRoot, 'node_modules/typescript/bin/tsc'),
         '-p',
         'tsconfig.json',
-        '--module',
-        moduleMode,
-        '--moduleResolution',
-        moduleMode,
         '--pretty',
         'false',
       ],
       consumerRoot
     );
+    console.log(
+      `Strict TypeScript ${moduleMode} passed for ${include.join(', ')}`
+    );
   }
 
   console.log(
-    `Package consumer smoke passed for ${filename} (${scenario}): ESM, CJS, strict TypeScript Node16/NodeNext, direct driver construction, peer isolation, README, and tarball hygiene.`
+    `Package consumer smoke passed for ${filename} (${scenario}): ESM, CJS, peer isolation and tarball hygiene.`
   );
 } finally {
   await rm(tempRoot, { recursive: true, force: true });
