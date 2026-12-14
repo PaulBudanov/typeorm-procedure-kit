@@ -63,7 +63,16 @@ jobs:
       matrix:
         node-version: [20, 22, 24]
         scenario:
-          [vendor-neutral, postgres, postgres-min, oracle, nest10, nest11]
+          [
+            vendor-neutral,
+            postgres,
+            postgres-min,
+            oracle,
+            nest10,
+            nest11,
+            nest12-min,
+            nest12,
+          ]
     env:
       PROCEDURE_KIT_CONSUMER_SCENARIO: ${{ matrix.scenario }}
     steps:

@@ -2,14 +2,13 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "module": "commonjs",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "resolvePackageJsonExports": false,
     "resolvePackageJsonImports": false,
     "outDir": "./dist/cjs",
     "declarationDir": "./dist/cjs",
     "tsBuildInfoFile": "./.cache/typescript/cjs.tsbuildinfo",
     "verbatimModuleSyntax": false,
-    "esModuleInterop": true,
-    "ignoreDeprecations": "6.0"
+    "esModuleInterop": true
   }
 }

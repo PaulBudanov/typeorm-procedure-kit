@@ -9,6 +9,17 @@ npm ci
 npm run check
 ```
 
+TypeScript 7 builds both module formats and checks the source and tests.
+The `@typescript/native-7` npm alias provides `tsc`. Its name avoids the
+optional `@typescript/native` peer for newer compiler APIs in typescript-eslint.
+The `typescript` alias provides the TypeScript 6 API for typed linting and
+madge, plus `tsc6`. Keep optional dependencies enabled so npm installs the
+native compiler for your platform.
+
+`npm run check:package-consumer` checks the packed declarations with both
+TypeScript 6 and 7 using strict `Node16` and `NodeNext` configurations. For
+NestJS 12, the CommonJS Nest entry point requires `NodeNext`.
+
 Run database integration tests with PostgreSQL and Oracle connection variables
 from the [CI workflow](https://github.com/PaulBudanov/typeorm-procedure-kit/blob/master/.github/workflows/tests.yml). Set
 `RUN_INTEGRATION_TESTS=1` when running the full live suite so incomplete

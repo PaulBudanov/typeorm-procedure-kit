@@ -6,12 +6,15 @@ Das Kit führt auch parametrisiertes SQL in Transaktionen aus, empfängt Benachr
 
 <p align="center">
   <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="npm-Version" src="https://img.shields.io/npm/v/typeorm-procedure-kit?color=cb3837&logo=npm"></a>
+  <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="Monatliche npm-Downloads" src="https://img.shields.io/npm/dm/typeorm-procedure-kit?color=cb3837&logo=npm"></a>
   <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="TypeScript-Typen enthalten" src="https://img.shields.io/npm/types/typeorm-procedure-kit?color=3178c6&logo=typescript"></a>
   <a href="https://www.npmjs.com/package/typeorm-procedure-kit"><img alt="Node.js-Versionen" src="https://img.shields.io/node/v/typeorm-procedure-kit?color=339933&logo=node.js"></a>
   <a href="../LICENSE.md"><img alt="Lizenz" src="https://img.shields.io/npm/l/typeorm-procedure-kit?color=0ea5e9"></a>
   <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml"><img alt="CI-Workflow" src="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml/badge.svg"></a>
+  <a href="https://github.com/PaulBudanov/typeorm-procedure-kit/actions/workflows/tests.yml"><img alt="Sicherheitsprüfungen mit CodeQL und npm audit" src="https://img.shields.io/badge/security-CodeQL%20%2B%20npm%20audit-2563eb?logo=github"></a>
+  <a href="https://socket.dev/npm/package/typeorm-procedure-kit"><img alt="Paketbewertung bei Socket" src="https://socket.dev/api/badge/npm/package/typeorm-procedure-kit"></a>
   <a href="#unterstützte-versionen"><img alt="Oracle und PostgreSQL" src="https://img.shields.io/badge/databases-Oracle%20%7C%20PostgreSQL-336791"></a>
-  <a href="#nestjs-integration"><img alt="NestJS 10 und 11" src="https://img.shields.io/badge/NestJS-10%20%7C%2011-e0234e?logo=nestjs"></a>
+  <a href="#nestjs-integration"><img alt="NestJS 10, 11 und 12" src="https://img.shields.io/badge/NestJS-10%20%7C%2011%20%7C%2012-e0234e?logo=nestjs"></a>
 </p>
 
 ## Übersetzungen
@@ -66,11 +69,12 @@ Das Kit eignet sich für Node.js- oder NestJS-Dienste, die vorhandene Oracle- od
 | Node.js                      | `>=20`                                                                                                      | CI-Matrix für 20, 22 und 24                               |
 | PostgreSQL-Treiber `pg`      | `^8.5.1`                                                                                                    | Integrationstests mit 8.x aus der Lockdatei               |
 | Oracle-Treiber `oracledb`    | `^6.0.0 \|\| ^7.0.0`                                                                                        | Oracle-Integrationstests mit 7.x im Thin- und Thick-Modus |
-| `@nestjs/common` (optional)  | `^10.4.16 \|\| ^11.0.16`                                                                                    | Matrix für die Paketnutzung mit NestJS 10 und 11          |
+| `@nestjs/common` (optional)  | `^10.4.16 \|\| ^11.0.16 \|\| ^12.0.1`                                                                       | Pakettests mit NestJS 10, 11 und 12                       |
 | `pg-query-stream` (optional) | `^4.12.0`                                                                                                   | PostgreSQL-Streaming-APIs                                 |
 | PostgreSQL                   | Prozeduren ab Version 11, reine `OUT`-Parameter ab Version 14                                               | Integrationstests mit PostgreSQL 16                       |
 | Oracle Database              | PL/SQL-`RECORD`-Argumente ab 12.1. Clientinitiierte CQN benötigt Oracle Database und Oracle Client ab 19.4. | Integrationstests mit Oracle Database Free 23.26          |
 
+Wir erstellen das Paket mit TypeScript 7 und prüfen die veröffentlichten Typdeklarationen mit TypeScript 6 und 7.
 Die veröffentlichten ESM- und CommonJS-Builds verwenden ES2022 als Ziel. Aktivieren Sie TypeScript-Dekoratoren, wenn Sie Entitätsdekoratoren verwenden. Installieren Sie `@nestjs/core`, wenn Ihre Anwendung NestJS verwendet.
 
 ## Installation
@@ -640,6 +644,10 @@ Beide Adapter lehnen in `call()` und `callSqlTransaction()` doppelte Spaltenname
 `DateFormatter.convertTimeZone()` gibt standardmäßig den numerischen Offset aus, etwa `2024-01-02T03:00:00.000+03:00`. UTC-Serialisierer behalten das Format mit `Z` bei.
 
 ## NestJS-Integration
+
+Installieren Sie für **NestJS 12** in Ihrer Anwendung dieselbe Version von `@nestjs/common` und `@nestjs/core` ab 12.0.1. Verwenden Sie Node.js ab 20.19 in der Reihe 20.x, ab 22.12 in der Reihe 22.x oder die Reihe 24.x. CommonJS benötigt [Unterstützung für `require(esm)`](https://docs.nestjs.com/migration-guide).
+
+Für die strikte Typprüfung von `typeorm-procedure-kit/nestjs` mit NestJS 12 setzen Sie in CommonJS-Projekten `module` und `moduleResolution` auf `NodeNext`. Für ESM unterstützt TypeScript hier sowohl `Node16` als auch `NodeNext`.
 
 ```ts
 import { Logger, Module } from '@nestjs/common';
