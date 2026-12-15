@@ -79,9 +79,7 @@ export class OneToManySubjectBuilder {
     // get related entities of persisted entity
     // by example: get categories from the passed to persist post entity
     let relatedEntities = relation.getEntityValue(subject.entity!) as
-      | Array<ObjectLiteral>
-      | null
-      | undefined;
+      Array<ObjectLiteral> | null | undefined;
     if (relatedEntities === null)
       // we treat relations set to null as removed, so we don't skip it
       relatedEntities = [] as Array<ObjectLiteral>;

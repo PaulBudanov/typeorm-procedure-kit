@@ -1807,8 +1807,7 @@ export class PostgresDriver implements Driver {
   private async endPool(pool: Pool): Promise<void> {
     return new Promise<void>((ok, fail) => {
       const end = pool.end as
-        | ((callback?: (err?: Error) => void) => void)
-        | undefined;
+        ((callback?: (err?: Error) => void) => void) | undefined;
       if (end) {
         end.call(pool, (err?: Error) => {
           if (err) {

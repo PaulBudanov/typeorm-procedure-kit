@@ -45,8 +45,7 @@ export class View {
    * View definition.
    */
   public expression!:
-    | string
-    | ((connection: DataSource) => SelectQueryBuilder<ObjectLiteral>);
+    string | ((connection: DataSource) => SelectQueryBuilder<ObjectLiteral>);
 
   // -------------------------------------------------------------------------
   // Constructor

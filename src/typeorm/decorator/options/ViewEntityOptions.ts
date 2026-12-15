@@ -17,8 +17,7 @@ export interface ViewEntityOptions {
    * View expression.
    */
   expression?:
-    | string
-    | ((connection: DataSource) => SelectQueryBuilder<ObjectLiteral>);
+    string | ((connection: DataSource) => SelectQueryBuilder<ObjectLiteral>);
 
   /**
    * Database name. Used in Mysql and Sql Server.

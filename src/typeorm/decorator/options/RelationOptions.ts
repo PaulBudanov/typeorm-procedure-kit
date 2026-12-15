@@ -14,8 +14,7 @@ export interface RelationOptions {
    * cascade: ["insert", "update", "remove", "soft-remove", "recover"] // include or exclude one of them
    */
   cascade?:
-    | boolean
-    | Array<'insert' | 'update' | 'remove' | 'soft-remove' | 'recover'>;
+    boolean | Array<'insert' | 'update' | 'remove' | 'soft-remove' | 'recover'>;
 
   /**
    * Indicates if relation column value can be nullable or not.

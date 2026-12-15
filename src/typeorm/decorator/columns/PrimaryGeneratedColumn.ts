@@ -47,8 +47,7 @@ export function PrimaryGeneratedColumn(
     | PrimaryGeneratedColumnNumericOptions
     | PrimaryGeneratedColumnUUIDOptions,
   maybeOptions?:
-    | PrimaryGeneratedColumnNumericOptions
-    | PrimaryGeneratedColumnUUIDOptions
+    PrimaryGeneratedColumnNumericOptions | PrimaryGeneratedColumnUUIDOptions
 ): PropertyDecorator {
   // normalize parameters
   const options: ColumnOptions = {};

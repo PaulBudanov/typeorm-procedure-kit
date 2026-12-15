@@ -3590,8 +3590,7 @@ export class PostgresQueryRunner
                 tableColumn.type === 'float'
               ) {
                 let numericPrecision = dbColumn.numeric_precision as
-                  | number
-                  | null;
+                  number | null;
                 let numericScale = dbColumn.numeric_scale as number | null;
                 if (dbColumn.data_type === 'ARRAY') {
                   const numericSize = /^numeric\(([0-9]+),([0-9]+)\)\[\]$/.exec(
@@ -3644,8 +3643,7 @@ export class PostgresQueryRunner
                 tableColumn.type === 'timestamp with time zone'
               ) {
                 const datetimePrecision = dbColumn.datetime_precision as
-                  | number
-                  | undefined;
+                  number | undefined;
                 if (
                   datetimePrecision !== undefined &&
                   !this.isDefaultColumnPrecision(
@@ -3815,9 +3813,7 @@ export class PostgresQueryRunner
                 tableColumn.isGenerated = true;
                 tableColumn.generationStrategy = 'identity';
                 tableColumn.generatedIdentity = dbColumn.identity_generation as
-                  | 'ALWAYS'
-                  | 'BY DEFAULT'
-                  | undefined;
+                  'ALWAYS' | 'BY DEFAULT' | undefined;
               } else if (
                 dbColumn.column_default !== null &&
                 dbColumn.column_default !== undefined
@@ -4006,8 +4002,7 @@ export class PostgresQueryRunner
             name: dbForeignKey.constraint_name as string,
             columnNames: foreignKeys.map((dbFk) => dbFk.column_name as string),
             referencedSchema: dbForeignKey.referenced_table_schema as
-              | string
-              | undefined,
+              string | undefined,
             referencedTableName: referencedTableName,
             referencedColumnNames: foreignKeys.map(
               (dbFk) => dbFk.referenced_column_name as string

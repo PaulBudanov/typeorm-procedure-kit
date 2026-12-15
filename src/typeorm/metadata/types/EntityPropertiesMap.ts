@@ -10,15 +10,11 @@ export type EntityDatabasePropertyMapLeaf = string;
 
 export interface EntityDatabasePropertiesMapRecord {
   [propertyName: string]:
-    | EntityDatabasePropertyMapLeaf
-    | EntityDatabasePropertiesMapRecord;
+    EntityDatabasePropertyMapLeaf | EntityDatabasePropertiesMapRecord;
 }
 
 type EntityPropertyScalar =
-  | Date
-  | RegExp
-  | Uint8Array
-  | ((...args: Array<unknown>) => unknown);
+  Date | RegExp | Uint8Array | ((...args: Array<unknown>) => unknown);
 
 type EntityPropertyValueMap<T> =
   NonNullable<Awaited<T>> extends ReadonlyArray<infer Item>

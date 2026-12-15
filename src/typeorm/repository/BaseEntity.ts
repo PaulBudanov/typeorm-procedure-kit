@@ -368,8 +368,7 @@ export class BaseEntity {
   public static upsert<T extends BaseEntity>(
     this: (new () => T) & typeof BaseEntity,
     entityOrEntities:
-      | QueryDeepPartialEntity<T>
-      | Array<QueryDeepPartialEntity<T>>,
+      QueryDeepPartialEntity<T> | Array<QueryDeepPartialEntity<T>>,
     conflictPathsOrOptions: Array<string> | UpsertOptions<T>
   ): Promise<InsertResult> {
     return this.getRepository<T>().upsert(

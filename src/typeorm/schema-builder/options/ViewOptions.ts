@@ -29,8 +29,7 @@ export interface ViewOptions {
    * View expression.
    */
   expression:
-    | string
-    | ((connection: DataSource) => SelectQueryBuilder<ObjectLiteral>);
+    string | ((connection: DataSource) => SelectQueryBuilder<ObjectLiteral>);
 
   /**
    * Indicates if view is materialized

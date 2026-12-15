@@ -58,9 +58,7 @@ export class PlainObjectToNewEntityTransformer {
     if (metadata.relations.length) {
       metadata.relations.forEach((relation) => {
         let entityRelatedValue = relation.getEntityValue(entity) as
-          | ObjectLiteral
-          | Array<ObjectLiteral>
-          | undefined;
+          ObjectLiteral | Array<ObjectLiteral> | undefined;
         const objectRelatedValue = relation.getEntityValue(
           object,
           getLazyRelationsPromiseValue

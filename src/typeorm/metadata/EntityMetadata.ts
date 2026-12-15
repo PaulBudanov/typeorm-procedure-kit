@@ -118,8 +118,7 @@ export class EntityMetadata<Entity = ObjectLiteral> {
    * Used in views
    */
   public expression?:
-    | string
-    | ((connection: DataSource) => SelectQueryBuilder<ObjectLiteral>);
+    string | ((connection: DataSource) => SelectQueryBuilder<ObjectLiteral>);
 
   /**
    * View's dependencies.
