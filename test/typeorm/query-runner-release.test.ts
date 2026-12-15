@@ -77,8 +77,8 @@ describe('QueryRunner failed-connection invalidation', (): void => {
     const markedManager = createEntityManager(markedRunner);
 
     await expect(
-      markedManager.transaction(
-        (): Promise<never> => Promise.reject(restoreError)
+      markedManager.transaction((): Promise<never> =>
+        Promise.reject(restoreError)
       )
     ).rejects.toBe(restoreError);
     expect(markedRunner.release).toHaveBeenCalledWith(restoreError);
@@ -127,9 +127,8 @@ describe('QueryRunner failed-connection invalidation', (): void => {
     const ordinaryRunner = createTransactionQueryRunner();
     const ordinaryManager = new EntityManager(dataSource, ordinaryRunner);
     await expect(
-      ordinaryManager.transaction(
-        (): Promise<never> =>
-          Promise.reject(new Error('ordinary callback failure'))
+      ordinaryManager.transaction((): Promise<never> =>
+        Promise.reject(new Error('ordinary callback failure'))
       )
     ).rejects.toThrow('ordinary callback failure');
     expect(ordinaryRunner.release).not.toHaveBeenCalled();
@@ -143,8 +142,8 @@ describe('QueryRunner failed-connection invalidation', (): void => {
     const unsafeRunner = createTransactionQueryRunner();
     const unsafeManager = new EntityManager(dataSource, unsafeRunner);
     await expect(
-      unsafeManager.transaction(
-        (): Promise<never> => Promise.reject(unsafeError)
+      unsafeManager.transaction((): Promise<never> =>
+        Promise.reject(unsafeError)
       )
     ).rejects.toBe(unsafeError);
     expect(unsafeRunner.release).toHaveBeenCalledWith(unsafeError);

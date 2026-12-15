@@ -77,15 +77,9 @@ export function Index(
  */
 export function Index(
   nameOrFieldsOrOptions?:
-    | string
-    | Array<string>
-    | FieldsFunction
-    | IndexOptions,
+    string | Array<string> | FieldsFunction | IndexOptions,
   maybeFieldsOrOptions?:
-    | FieldsFunction
-    | IndexOptions
-    | Array<string>
-    | { synchronize: false },
+    FieldsFunction | IndexOptions | Array<string> | { synchronize: false },
   maybeOptions?: IndexOptions
 ): ClassDecorator & PropertyDecorator {
   // normalize parameters

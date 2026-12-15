@@ -409,8 +409,7 @@ export class Broadcaster {
             entity: entity,
             metadata: metadata,
             entityId: metadata.getEntityIdMixedMap(identifier) as
-              | ObjectLiteral
-              | undefined,
+              ObjectLiteral | undefined,
           });
           if (executionResult instanceof Promise)
             result.promises.push(executionResult);

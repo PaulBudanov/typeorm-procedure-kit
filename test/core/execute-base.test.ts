@@ -614,12 +614,11 @@ describe('ExecuteBase', (): void => {
       generatePackageInfoSql: vi.fn((): string => 'select metadata'),
       execute: vi
         .fn()
-        .mockImplementation(
-          async (): Promise<Array<unknown>> =>
-            serializer.transformRows(
-              [{ procedure_name: 'run', PROCEDURE_NAME: 'RUN' }],
-              metadataFields
-            )
+        .mockImplementation(async (): Promise<Array<unknown>> =>
+          serializer.transformRows(
+            [{ procedure_name: 'run', PROCEDURE_NAME: 'RUN' }],
+            metadataFields
+          )
         ),
     });
     const logger = createLogger();

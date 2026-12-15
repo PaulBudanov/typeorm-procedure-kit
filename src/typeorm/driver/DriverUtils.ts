@@ -31,8 +31,7 @@ export class DriverUtils {
    */
   public static buildDriverOptions<
     T extends
-      | PostgresConnectionCredentialsOptions
-      | OracleConnectionCredentialsOptions,
+      PostgresConnectionCredentialsOptions | OracleConnectionCredentialsOptions,
   >(options: T, buildOptions?: { useSid: boolean }): T {
     if (options.url && typeof options.url === 'string') {
       const urlDriverOptions = this.parseConnectionUrl(options.url) as {

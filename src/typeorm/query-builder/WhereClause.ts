@@ -39,7 +39,4 @@ export interface WhereClause {
 }
 
 export type WhereClauseCondition =
-  | string
-  | WherePredicateOperator
-  | WhereWrappingOperator
-  | Array<WhereClause>;
+  string | WherePredicateOperator | WhereWrappingOperator | Array<WhereClause>;

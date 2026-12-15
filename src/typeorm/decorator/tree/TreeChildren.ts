@@ -8,8 +8,7 @@ import type { RelationMetadataArgs } from '../../metadata-args/RelationMetadataA
  */
 export function TreeChildren(options?: {
   cascade?:
-    | boolean
-    | Array<'insert' | 'update' | 'remove' | 'soft-remove' | 'recover'>;
+    boolean | Array<'insert' | 'update' | 'remove' | 'soft-remove' | 'recover'>;
 }): PropertyDecorator {
   return function (object: object, propertyName: string | symbol) {
     if (!options) options = {};

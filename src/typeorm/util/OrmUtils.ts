@@ -521,14 +521,12 @@ export class OrmUtils {
     }
 
     // At last checking prototypes as good as we can
-    if (
-      !(
-        typeof x === 'object' &&
-        typeof y === 'object' &&
-        x !== null &&
-        y !== null
-      )
-    ) {
+    if (!(
+      typeof x === 'object' &&
+      typeof y === 'object' &&
+      x !== null &&
+      y !== null
+    )) {
       return false;
     }
 

@@ -98,8 +98,7 @@ export interface FindOneOptions<Entity = unknown> {
    * If array of strings is given then loads only relation ids of the given properties.
    */
   loadRelationIds?:
-    | boolean
-    | { relations?: Array<string>; disableMixedMap?: boolean }; // todo: extract options into separate interface, reuse
+    boolean | { relations?: Array<string>; disableMixedMap?: boolean }; // todo: extract options into separate interface, reuse
 
   /**
    * Indicates if eager relations should be loaded or not.

@@ -4,11 +4,7 @@ import { ServerError } from './server-error.js';
 
 export class DatabaseNamingCache<
   U extends
-    | Record<string, unknown>
-    | Array<unknown>
-    | string
-    | number
-    | boolean,
+    Record<string, unknown> | Array<unknown> | string | number | boolean,
 > {
   private isDestroyed = false;
   private cacheMap = new Map<symbol | string, LRUCache<string, U>>();

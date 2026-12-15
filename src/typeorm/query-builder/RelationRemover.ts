@@ -35,8 +35,7 @@ export class RelationRemover {
 
       // DELETE FROM post WHERE post.categoryId = of AND post.id = id
       const expressionMapOf = this.expressionMap.of as
-        | ObjectLiteral
-        | Array<ObjectLiteral>;
+        ObjectLiteral | Array<ObjectLiteral>;
       const ofs = Array.isArray(expressionMapOf)
         ? expressionMapOf
         : [expressionMapOf];
@@ -103,8 +102,7 @@ export class RelationRemover {
 
       const junctionMetadata = relation.junctionEntityMetadata!;
       const expressionMapOf = this.expressionMap.of as
-        | ObjectLiteral
-        | Array<ObjectLiteral>;
+        ObjectLiteral | Array<ObjectLiteral>;
       const ofs = Array.isArray(expressionMapOf)
         ? expressionMapOf
         : [expressionMapOf];

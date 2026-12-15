@@ -68,8 +68,7 @@ export class RelationUpdater {
       });
 
       const expressionMapOf = this.expressionMap.of as
-        | ObjectLiteral
-        | Array<ObjectLiteral>;
+        ObjectLiteral | Array<ObjectLiteral>;
       const ofs = Array.isArray(expressionMapOf)
         ? expressionMapOf
         : [expressionMapOf];
@@ -125,8 +124,7 @@ export class RelationUpdater {
       // many to many
       const junctionMetadata = relation.junctionEntityMetadata!;
       const expressionMapOf = this.expressionMap.of as
-        | ObjectLiteral
-        | Array<ObjectLiteral>;
+        ObjectLiteral | Array<ObjectLiteral>;
       const ofs = Array.isArray(expressionMapOf)
         ? expressionMapOf
         : [expressionMapOf];

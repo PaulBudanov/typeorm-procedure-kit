@@ -21,10 +21,7 @@ export type TEntityTargets<TEntityTarget> = Readonly<
 >;
 
 type TRepositoryPropertyMapScalar =
-  | Date
-  | RegExp
-  | Uint8Array
-  | ((...args: Array<unknown>) => unknown);
+  Date | RegExp | Uint8Array | ((...args: Array<unknown>) => unknown);
 
 type TRepositoryPropertyPathsValueMap<TValue> =
   NonNullable<Awaited<TValue>> extends TRepositoryPropertyMapScalar
