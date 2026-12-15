@@ -129,9 +129,8 @@ describe('Oracle cursor column names', (): void => {
     const { handler, rowset } = createCollidingRowset();
 
     await expect(
-      runInKitCall(
-        async (): Promise<unknown> =>
-          handler(rowset[0] as never, rowset as never)
+      runInKitCall(async (): Promise<unknown> =>
+        handler(rowset[0] as never, rowset as never)
       )
     ).rejects.toThrow(
       'Oracle result columns "ORDER_ID" and "order id" have conflicting transformed name "orderId"'

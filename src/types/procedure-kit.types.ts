@@ -1,6 +1,2 @@
 export type TProcedureKitState =
-  | 'new'
-  | 'initializing'
-  | 'ready'
-  | 'destroying'
-  | 'destroyed';
+  'new' | 'initializing' | 'ready' | 'destroying' | 'destroyed';

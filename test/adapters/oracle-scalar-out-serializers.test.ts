@@ -68,8 +68,7 @@ function createFetchedCursor(
   for (const [index, column] of metaData.entries()) {
     converters.push(
       handler(column as never, metaData as never)?.converter as
-        | ((value: unknown) => unknown)
-        | undefined
+        ((value: unknown) => unknown) | undefined
     );
     let name = column.name;
     for (let suffix = 1; takenNames.has(name); suffix += 1)

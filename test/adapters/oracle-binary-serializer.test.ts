@@ -131,8 +131,7 @@ function createFetchedCursor(
       name: column.name,
       fetchType,
       converter: response?.converter as
-        | ((value: unknown) => unknown)
-        | undefined,
+        ((value: unknown) => unknown) | undefined,
     };
   });
   function* fetchRows(): Generator<Record<string, unknown>> {

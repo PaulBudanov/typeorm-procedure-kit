@@ -28,5 +28,4 @@ export type TPoolTypes = oracledb.Pool | PoolClient;
 export type TConnectionTypes = oracledb.Connection | Client;
 
 export type TConnectionOptions =
-  | OracleConnectionOptions
-  | PostgresConnectionOptions;
+  OracleConnectionOptions | PostgresConnectionOptions;
