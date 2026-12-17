@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.1](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v4.1.0...v4.1.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* agg getting session time zone from env properties ([08d1f4c](https://github.com/PaulBudanov/typeorm-procedure-kit/commit/08d1f4c996fadfea58ef1fe5b6187ec7df636deb))
+
 ## [4.1.0](https://github.com/PaulBudanov/typeorm-procedure-kit/compare/v4.0.0...v4.1.0) (2026-12-14)
 
 
