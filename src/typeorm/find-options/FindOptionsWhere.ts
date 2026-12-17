@@ -32,13 +32,12 @@ export type FindOptionsWhereProperty<
                   : PropertyToBeNarrowed extends boolean
                     ? Property | FindOperator<Property>
                     : PropertyToBeNarrowed extends object
-                      ?
-                          | FindOptionsWhere<Property>
-                          | Array<FindOptionsWhere<Property>>
-                          | EqualOperator<Property>
-                          | FindOperator<unknown>
-                          | boolean
-                          | Property
+                      ? | FindOptionsWhere<Property>
+                        | Array<FindOptionsWhere<Property>>
+                        | EqualOperator<Property>
+                        | FindOperator<unknown>
+                        | boolean
+                        | Property
                       : Property | FindOperator<Property>;
 
 /**

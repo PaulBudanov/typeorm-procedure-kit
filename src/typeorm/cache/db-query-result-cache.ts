@@ -299,8 +299,7 @@ export class DbQueryResultCache implements QueryResultCache {
     }
 
     let releaseResult:
-      | { status: 'fulfilled' }
-      | { status: 'rejected'; reason: unknown };
+      { status: 'fulfilled' } | { status: 'rejected'; reason: unknown };
     try {
       await activeQueryRunner.release();
       releaseResult = { status: 'fulfilled' };

@@ -9,9 +9,7 @@ import type {
 
 export interface IRepositoryPropertyPathsMapRecord {
   [propertyName: string]:
-    | string
-    | IRepositoryPropertyPathsMapRecord
-    | undefined;
+    string | IRepositoryPropertyPathsMapRecord | undefined;
   $path?: string;
 }
 

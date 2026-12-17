@@ -126,8 +126,7 @@ export class EntitySchemaOptions<T> {
    * View expression.
    */
   public expression?:
-    | string
-    | ((connection: DataSource) => SelectQueryBuilder<ObjectLiteral>);
+    string | ((connection: DataSource) => SelectQueryBuilder<ObjectLiteral>);
 
   /**
    * Inheritance options.

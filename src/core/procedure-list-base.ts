@@ -224,8 +224,7 @@ export class ProcedureListBase {
           this.procedureNameParser.extractPackageName(sqlString);
         const packageName = (explicitPackageName ??
           (packages.length === 1 ? packages[0] : undefined)) as
-          | Lowercase<string>
-          | undefined;
+          Lowercase<string> | undefined;
 
         if (packageName !== searchPackageName) return null;
 

@@ -343,8 +343,7 @@ export class RelationMetadata {
     if (typeof args.type === 'function') {
       // Check if it's a type factory function (callable) or a class constructor
       const typeFactory = args.type as
-        | ((type?: unknown) => TFunction)
-        | TFunction;
+        ((type?: unknown) => TFunction) | TFunction;
       // If it's a type factory (takes optional parameter), call it; otherwise it's a class constructor
       this.type = (
         typeFactory.length === 0 ? typeFactory() : typeFactory

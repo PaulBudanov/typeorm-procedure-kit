@@ -90,14 +90,11 @@ function buildOrderRowsSelect(rowCountExpression: string): string {
  * @returns the rows under camelCase keys, with the DATE probe's output in `createdAt`.
  */
 function expectedOrderRows(count: number): Array<IOrderRow> {
-  return Array.from(
-    { length: count },
-    (_, index): IOrderRow => ({
-      orderId: index + 1,
-      aBC: `row-${index + 1}`,
-      createdAt: `date:2026-07-${16 + index} 12:30:45`,
-    })
-  );
+  return Array.from({ length: count }, (_, index): IOrderRow => ({
+    orderId: index + 1,
+    aBC: `row-${index + 1}`,
+    createdAt: `date:2026-07-${16 + index} 12:30:45`,
+  }));
 }
 
 /**

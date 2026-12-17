@@ -4103,8 +4103,7 @@ export class SelectQueryBuilder<Entity = unknown>
 
   protected buildWhere(
     where:
-      | Array<FindOptionsWhere<ObjectLiteral>>
-      | FindOptionsWhere<ObjectLiteral>,
+      Array<FindOptionsWhere<ObjectLiteral>> | FindOptionsWhere<ObjectLiteral>,
     metadata: EntityMetadata,
     alias: string,
     embedPrefix?: string

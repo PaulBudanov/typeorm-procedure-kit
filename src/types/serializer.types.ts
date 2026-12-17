@@ -24,10 +24,7 @@ export type TSerializerType =
   | 'XML';
 
 export type TTemporalSerializerType =
-  | 'DATE'
-  | 'TIMESTAMP'
-  | 'TIMESTAMP_TZ'
-  | 'TIMESTAMP_LTZ';
+  'DATE' | 'TIMESTAMP' | 'TIMESTAMP_TZ' | 'TIMESTAMP_LTZ';
 
 export type TJsonSerializerValue =
   | string

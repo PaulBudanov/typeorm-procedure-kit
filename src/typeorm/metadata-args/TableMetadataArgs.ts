@@ -60,8 +60,7 @@ export interface TableMetadataArgs {
    * View expression.
    */
   expression?:
-    | string
-    | ((connection: DataSource) => SelectQueryBuilder<ObjectLiteral>);
+    string | ((connection: DataSource) => SelectQueryBuilder<ObjectLiteral>);
 
   /**
    * View dependencies.

@@ -57,13 +57,9 @@ export function ForeignKey<
 >(
   typeOrTarget: string | TypeFunction<T>,
   inverseSideOrColumnNamesOrOptions?:
-    | string
-    | InverseSideFunction<T>
-    | C
-    | ForeignKeyOptions,
+    string | InverseSideFunction<T> | C | ForeignKeyOptions,
   referencedColumnNamesOrOptions?:
-    | { [K in keyof C]: string }
-    | ForeignKeyOptions,
+    { [K in keyof C]: string } | ForeignKeyOptions,
   maybeOptions?: ForeignKeyOptions
 ): ClassDecorator & PropertyDecorator {
   const inverseSide =

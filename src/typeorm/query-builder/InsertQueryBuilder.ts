@@ -222,8 +222,7 @@ export class InsertQueryBuilder<
    */
   public values(
     values:
-      | QueryDeepPartialEntity<Entity>
-      | Array<QueryDeepPartialEntity<Entity>>
+      QueryDeepPartialEntity<Entity> | Array<QueryDeepPartialEntity<Entity>>
   ): this {
     this.expressionMap.valuesSet = values;
     return this;
@@ -1153,8 +1152,7 @@ export class InsertQueryBuilder<
     if (!(typeof value === 'function')) {
       // make sure our value is normalized by a driver
       value = this.driver.preparePersistentValue(value, column) as
-        | ObjectLiteral
-        | undefined;
+        ObjectLiteral | undefined;
     }
 
     // newly inserted entities always have a version equal to 1 (first version)

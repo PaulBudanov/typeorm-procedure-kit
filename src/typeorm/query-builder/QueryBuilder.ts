@@ -570,10 +570,12 @@ export abstract class QueryBuilder<Entity = unknown> {
    * Uses same query runner as current QueryBuilder.
    */
   public createQueryBuilder<T = ObjectLiteral>(queryRunner?: QueryRunner): T {
-    return new (this.constructor as new (
-      connection: DataSource,
-      queryRunner?: QueryRunner
-    ) => T)(this.connection, queryRunner ?? this.queryRunner);
+    return new (
+      this.constructor as new (
+        connection: DataSource,
+        queryRunner?: QueryRunner
+      ) => T
+    )(this.connection, queryRunner ?? this.queryRunner);
   }
 
   /**
@@ -583,9 +585,9 @@ export abstract class QueryBuilder<Entity = unknown> {
    * where queryBuilder is cloned QueryBuilder.
    */
   public clone(): QueryBuilder<Entity> {
-    return new (this.constructor as new (
-      qb: QueryBuilder<Entity>
-    ) => QueryBuilder<Entity>)(this);
+    return new (
+      this.constructor as new (qb: QueryBuilder<Entity>) => QueryBuilder<Entity>
+    )(this);
   }
   /**
    * Includes a Query comment in the query builder.  This is helpful for debugging purposes,

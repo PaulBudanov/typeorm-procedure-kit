@@ -2,9 +2,7 @@ import type { ColumnMetadata } from './ColumnMetadata.js';
 import type { EntityMetadata } from './EntityMetadata.js';
 
 export type ColumnPathResolutionMode =
-  | 'propertyPath'
-  | 'databasePath'
-  | 'propertyOrDatabasePath';
+  'propertyPath' | 'databasePath' | 'propertyOrDatabasePath';
 
 export function resolveColumnPath<Entity>(
   entityMetadata: EntityMetadata<Entity>,

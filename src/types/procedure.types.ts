@@ -9,8 +9,7 @@ export type {
 export type TProcedureArgumentMode = 'IN' | 'OUT' | 'IN/OUT';
 
 export type TProcedureStructuredTypeKind =
-  | 'oracle-record'
-  | 'postgres-composite';
+  'oracle-record' | 'postgres-composite';
 
 /** Procedure input payload accepted by database adapters. */
 export type TProcedurePayload = object;

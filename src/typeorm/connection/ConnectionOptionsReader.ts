@@ -94,9 +94,7 @@ export class ConnectionOptionsReader {
    */
   protected async load(): Promise<Array<DataSourceOptions> | undefined> {
     let connectionOptions:
-      | DataSourceOptions
-      | Array<DataSourceOptions>
-      | undefined = undefined;
+      DataSourceOptions | Array<DataSourceOptions> | undefined = undefined;
 
     const fileFormats = ['env', 'js', 'mjs', 'cjs', 'ts', 'mts', 'cts', 'json'];
 
@@ -156,15 +154,12 @@ export class ConnectionOptionsReader {
           .default as DataSourceOptions | Array<DataSourceOptions>;
       } else {
         connectionOptions = configModule as
-          | DataSourceOptions
-          | Array<DataSourceOptions>;
+          DataSourceOptions | Array<DataSourceOptions>;
       }
     } else if (foundFileFormat === 'json') {
       const [configModule] = await importOrRequireFile(configFile);
       connectionOptions = configModule as
-        | DataSourceOptions
-        | Array<DataSourceOptions>
-        | undefined;
+        DataSourceOptions | Array<DataSourceOptions> | undefined;
     }
 
     // normalize and return connection options

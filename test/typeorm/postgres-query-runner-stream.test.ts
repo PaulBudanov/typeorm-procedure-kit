@@ -45,12 +45,11 @@ describe('PostgresQueryRunner stream result isolation', (): void => {
       on: vi.fn(),
       removeListener: vi.fn(),
     };
-    const transformResultRows = vi.fn(
-      (rows: Array<unknown>): Array<unknown> =>
-        rows.map((row) => {
-          const record = row as Record<string, unknown>;
-          return { createdAt: record.CREATED_AT };
-        })
+    const transformResultRows = vi.fn((rows: Array<unknown>): Array<unknown> =>
+      rows.map((row) => {
+        const record = row as Record<string, unknown>;
+        return { createdAt: record.CREATED_AT };
+      })
     );
     const dataSource = {
       logger: { logQuery: vi.fn() },
