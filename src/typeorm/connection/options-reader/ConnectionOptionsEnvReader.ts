@@ -22,12 +22,10 @@ export class ConnectionOptionsEnvReader {
     const options = {
       type:
         (PlatformTools.getEnvVariable('TYPEORM_CONNECTION') as
-          | 'oracle'
-          | 'postgres') ||
+          'oracle' | 'postgres') ||
         (PlatformTools.getEnvVariable('TYPEORM_URL')
           ? (PlatformTools.getEnvVariable('TYPEORM_URL')!.split('://')[0] as
-              | 'oracle'
-              | 'postgres')
+              'oracle' | 'postgres')
           : undefined),
       url: PlatformTools.getEnvVariable('TYPEORM_URL'),
       host: PlatformTools.getEnvVariable('TYPEORM_HOST'),
@@ -73,9 +71,7 @@ export class ConnectionOptionsEnvReader {
       debug: PlatformTools.getEnvVariable('TYPEORM_DEBUG'),
       cache: this.transformCaching(),
       uuidExtension: PlatformTools.getEnvVariable('TYPEORM_UUID_EXTENSION') as
-        | 'pgcrypto'
-        | 'uuid-ossp'
-        | undefined,
+        'pgcrypto' | 'uuid-ossp' | undefined,
     };
 
     return [options];

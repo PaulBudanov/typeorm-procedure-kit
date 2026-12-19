@@ -5,7 +5,8 @@ const NAMED_TIME_ZONE = /^[A-Za-z][A-Za-z0-9._+-]*(?:\/[A-Za-z0-9._+-]+)*$/;
 
 /** Normalizes and validates a database session time zone. */
 export function normalizeSessionTimeZone(value?: string): string {
-  const timeZone = value?.trim() || 'UTC';
+  const timeZone =
+    value?.trim() || process.env.TZ || process.env.TIME_ZONE || 'UTC';
   const offset = OFFSET_TIME_ZONE.exec(timeZone);
 
   if (offset) {

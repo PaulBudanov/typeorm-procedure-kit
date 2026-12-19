@@ -127,8 +127,7 @@ export class Repository<Entity = unknown> {
    */
   public create(
     plainEntityLikeOrPlainEntityLikes?:
-      | DeepPartial<Entity>
-      | Array<DeepPartial<Entity>>
+      DeepPartial<Entity> | Array<DeepPartial<Entity>>
   ): Entity | Array<Entity> {
     return this.manager.create(
       this.metadata.target,
@@ -339,8 +338,7 @@ export class Repository<Entity = unknown> {
    */
   public insert(
     entity:
-      | QueryDeepPartialEntity<Entity>
-      | Array<QueryDeepPartialEntity<Entity>>
+      QueryDeepPartialEntity<Entity> | Array<QueryDeepPartialEntity<Entity>>
   ): Promise<InsertResult> {
     return this.manager.insert(this.metadata.target, entity);
   }
@@ -386,8 +384,7 @@ export class Repository<Entity = unknown> {
    */
   public upsert(
     entityOrEntities:
-      | QueryDeepPartialEntity<Entity>
-      | Array<QueryDeepPartialEntity<Entity>>,
+      QueryDeepPartialEntity<Entity> | Array<QueryDeepPartialEntity<Entity>>,
     conflictPathsOrOptions: Array<string> | UpsertOptions<Entity>
   ): Promise<InsertResult> {
     return this.manager.upsert(

@@ -94,9 +94,11 @@ describe('NotifyBase', (): void => {
     const logger = createLogger();
     const notifyBase = new NotifyBase(
       createAdapterMock({
-        readPackageChangeNotification: vi.fn(
-          (): Array<string> => ['   ', 'reporting', 'billing']
-        ),
+        readPackageChangeNotification: vi.fn((): Array<string> => [
+          '   ',
+          'reporting',
+          'billing',
+        ]),
       }),
       { fetchProcedureListWithArguments } as never,
       logger,

@@ -424,8 +424,7 @@ export class DataSource {
   ): Promise<T>;
   public async transaction<T>(
     isolationOrRunInTransaction:
-      | IsolationLevel
-      | ((entityManager: EntityManager) => Promise<T>),
+      IsolationLevel | ((entityManager: EntityManager) => Promise<T>),
     runInTransactionParam?: (entityManager: EntityManager) => Promise<T>
   ): Promise<unknown> {
     return this.manager.transaction(

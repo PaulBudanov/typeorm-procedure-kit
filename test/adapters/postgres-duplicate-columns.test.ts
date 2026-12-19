@@ -141,9 +141,8 @@ async function transformInKitCall(
   serializer: PostgresSerializer,
   result: IPgResult
 ): Promise<Array<unknown>> {
-  return runInKitCall(
-    async (): Promise<Array<unknown>> =>
-      serializer.transformRows(result.rows, result.fields)
+  return runInKitCall(async (): Promise<Array<unknown>> =>
+    serializer.transformRows(result.rows, result.fields)
   );
 }
 
@@ -280,9 +279,8 @@ describe('PostgreSQL result columns that share one name', (): void => {
     const result = receiveResult(JOINED_ID_COLUMNS, [['7', '42']]);
 
     await expect(
-      runInKitCall(
-        async (): Promise<Array<unknown>> =>
-          createSerializer().transformRows(result.rows, [])
+      runInKitCall(async (): Promise<Array<unknown>> =>
+        createSerializer().transformRows(result.rows, [])
       )
     ).resolves.toEqual([{ id: 42 }]);
   });
@@ -401,11 +399,10 @@ describe('PostgreSQL duplicate result columns through the query runner', (): voi
     );
 
     const failure = await captureRejection(
-      runInKitCall(
-        async (): Promise<unknown> =>
-          queryRunner.query(
-            'SELECT o.id, c.id FROM orders o JOIN customers c ON true'
-          )
+      runInKitCall(async (): Promise<unknown> =>
+        queryRunner.query(
+          'SELECT o.id, c.id FROM orders o JOIN customers c ON true'
+        )
       )
     );
 

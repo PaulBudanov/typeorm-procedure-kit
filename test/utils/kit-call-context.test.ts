@@ -51,9 +51,8 @@ describe('kit call context', (): void => {
     // An async resource carries the context it was created in, as a pooled socket does.
     const resourceCreatedOutside = new AsyncResource('PooledSocket');
 
-    const isSeenByResource = await runInKitCall(
-      async (): Promise<boolean> =>
-        resourceCreatedOutside.runInAsyncScope((): boolean => isInKitCall())
+    const isSeenByResource = await runInKitCall(async (): Promise<boolean> =>
+      resourceCreatedOutside.runInAsyncScope((): boolean => isInKitCall())
     );
 
     expect(isSeenByResource).toBe(false);

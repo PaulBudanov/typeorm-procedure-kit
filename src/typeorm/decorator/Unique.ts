@@ -51,10 +51,7 @@ export function Unique(
  */
 export function Unique(
   nameOrFieldsOrOptions?:
-    | string
-    | Array<string>
-    | FieldsFunction
-    | UniqueOptions,
+    string | Array<string> | FieldsFunction | UniqueOptions,
   maybeFieldsOrOptions?: FieldsFunction | Array<string> | UniqueOptions,
   maybeOptions?: UniqueOptions
 ): ClassDecorator & PropertyDecorator {

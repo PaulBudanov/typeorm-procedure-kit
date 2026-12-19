@@ -58,14 +58,12 @@ export function PrimaryColumn(
 
     // if type is not given explicitly then try to guess it
     const reflectMetadataType: ColumnType | undefined = (():
-      | ColumnType
-      | undefined => {
+      ColumnType | undefined => {
       if (!Reflect) return undefined;
       const reflect = Reflect as Record<string, TFunction>;
       if (typeof reflect.getMetadata !== 'function') return undefined;
       return reflect.getMetadata('design:type', object, propertyName) as
-        | ColumnType
-        | undefined;
+        ColumnType | undefined;
     })();
     if (!type && reflectMetadataType) type = reflectMetadataType;
 

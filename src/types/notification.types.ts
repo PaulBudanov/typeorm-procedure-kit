@@ -30,5 +30,4 @@ export type TOracleNormalizeOptionsNotify = Omit<
 };
 
 export type TNotifyPackageCallback =
-  | Array<INotifyPackageCallbackOracle>
-  | INotifyPackageCallbackPostgres;
+  Array<INotifyPackageCallbackOracle> | INotifyPackageCallbackPostgres;

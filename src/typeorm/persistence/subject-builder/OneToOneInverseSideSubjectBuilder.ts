@@ -68,9 +68,7 @@ export class OneToOneInverseSideSubjectBuilder {
     // get related entities of persisted entity
     // by example: get category from the passed to persist post entity
     const relatedEntity = relation.getEntityValue(subject.entity!) as
-      | ObjectLiteral
-      | null
-      | undefined; // by example: relatedEntity is a category here
+      ObjectLiteral | null | undefined; // by example: relatedEntity is a category here
     if (relatedEntity === undefined)
       // if relation is undefined then nothing to update
       return;

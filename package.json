@@ -1,6 +1,6 @@
 {
   "name": "typeorm-procedure-kit",
-  "version": "4.0.0",
+  "version": "4.1.1",
   "packageManager": "npm@11.19.0",
   "description": "Call stored procedures in Oracle PL/SQL packages and PostgreSQL schemas by name from Node.js/TypeScript: REF CURSOR rows, OUT binds, LISTEN/NOTIFY, Oracle Thick CQN, NestJS module, bundled TypeORM 0.3 fork",
   "type": "module",
@@ -88,6 +88,7 @@
     "lint:test": "eslint \"test/**/*.ts\" \"vitest.config.ts\" --no-error-on-unmatched-pattern",
     "lint:fix": "npm run lint:fix:owned && npm run lint:fix:test",
     "lint:fix:owned": "npm run lint:owned -- --fix",
+    "lint:fix:typeorm": "npm run lint:typeorm -- --fix",
     "lint:fix:test": "npm run lint:test -- --fix",
     "test": "vitest run",
     "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=reports/vitest/junit.xml",
@@ -195,6 +196,9 @@
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "overrides": {
+    "semver": "^7.8.6"
   },
   "sideEffects": [
     "./dist/cjs/index.js",

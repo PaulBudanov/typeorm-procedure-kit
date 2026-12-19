@@ -116,8 +116,7 @@ export class EntityManager {
    */
   public async transaction<T>(
     isolationOrRunInTransaction:
-      | IsolationLevel
-      | ((entityManager: EntityManager) => Promise<T>),
+      IsolationLevel | ((entityManager: EntityManager) => Promise<T>),
     runInTransactionParam?: (entityManager: EntityManager) => Promise<T>
   ): Promise<T> {
     const isolation =
@@ -740,8 +739,7 @@ export class EntityManager {
   public async insert<Entity extends ObjectLiteral>(
     target: EntityTarget<Entity>,
     entity:
-      | QueryDeepPartialEntity<Entity>
-      | Array<QueryDeepPartialEntity<Entity>>
+      QueryDeepPartialEntity<Entity> | Array<QueryDeepPartialEntity<Entity>>
   ): Promise<InsertResult> {
     return this.createQueryBuilder()
       .insert()
@@ -753,8 +751,7 @@ export class EntityManager {
   public async upsert<Entity extends ObjectLiteral>(
     target: EntityTarget<Entity>,
     entityOrEntities:
-      | QueryDeepPartialEntity<Entity>
-      | Array<QueryDeepPartialEntity<Entity>>,
+      QueryDeepPartialEntity<Entity> | Array<QueryDeepPartialEntity<Entity>>,
     conflictPathsOrOptions: Array<string> | UpsertOptions<Entity>
   ): Promise<InsertResult> {
     const metadata = this.connection.getMetadata(target);

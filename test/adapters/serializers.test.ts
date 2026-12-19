@@ -186,12 +186,11 @@ describe('database serializers', (): void => {
       caseStrategy,
     });
     await expect(
-      runInKitCall(
-        async (): Promise<Array<unknown>> =>
-          serializer.transformRows(
-            [{ FOO: 'private-first', foo: 'private-second' }],
-            []
-          )
+      runInKitCall(async (): Promise<Array<unknown>> =>
+        serializer.transformRows(
+          [{ FOO: 'private-first', foo: 'private-second' }],
+          []
+        )
       )
     ).rejects.toThrow(
       /^PostgreSQL result columns "FOO" and "foo" have conflicting transformed name "foo"$/
@@ -232,8 +231,8 @@ describe('database serializers', (): void => {
       'PostgreSQL result columns "left" and "right" have conflicting transformed name "merged"';
 
     await expect(
-      runInKitCall(
-        async (): Promise<Array<unknown>> => serializer.transformRows(rows, [])
+      runInKitCall(async (): Promise<Array<unknown>> =>
+        serializer.transformRows(rows, [])
       )
     ).rejects.toThrow(collision);
     expect(serializer.transformRows(rows, [])).toStrictEqual([

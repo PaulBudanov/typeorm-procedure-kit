@@ -1175,8 +1175,7 @@ export class OracleDriver implements Driver {
   }
 
   public getFetchTypeHandler():
-    | NonNullable<oracledb.ExecuteOptions['fetchTypeHandler']>
-    | undefined {
+    NonNullable<oracledb.ExecuteOptions['fetchTypeHandler']> | undefined {
     return this.fetchTypeHandler;
   }
 
