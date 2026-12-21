@@ -175,7 +175,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@nestjs/common": "^10.4.16 || ^11.0.16",
+    "@nestjs/common": "^12.7.2",
     "@types/lodash": "^4.17.24",
     "@types/node": "^26.4.1",
     "@typescript/native-7": "npm:typescript@7.0.2",
